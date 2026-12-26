@@ -22,7 +22,7 @@ export function SettingsPageHeader({
 }: SettingsPageHeaderProps) {
     return (
         <header className={cn("flex flex-col gap-3", className)}>
-            <h1 className="font-display text-page-title font-medium text-strong max-sm:text-plan-title">
+            <h1 className="font-display text-page-title font-bold text-strong max-sm:text-plan-title">
                 {title}
             </h1>
             {description && (

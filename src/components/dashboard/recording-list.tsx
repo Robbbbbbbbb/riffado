@@ -316,7 +316,7 @@ export function RecordingList({
         <div className="flex flex-col lg:h-full lg:min-h-0">
             <div className="flex flex-col gap-4 pb-3.5 lg:px-6 lg:pt-6.5">
                 <div className="hidden items-baseline justify-between gap-3 lg:flex">
-                    <h1 className="font-display text-pane-title font-semibold text-strong select-none">
+                    <h1 className="font-display text-pane-title font-bold text-strong select-none">
                         Library
                     </h1>
                     {headerActions}

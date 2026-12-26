@@ -328,7 +328,7 @@ export function WebhookEditorDialog({
                                 className={cn(
                                     "squircle flex flex-col divide-y divide-border rounded-[var(--radius-control)] border border-border",
                                     errors.events &&
-                                        "border-terracotta dark:border-terracotta-bright",
+                                        "border-tint dark:border-tint-bright",
                                 )}
                             >
                                 {events.map((event) => (

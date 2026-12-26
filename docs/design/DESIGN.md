@@ -1,10 +1,10 @@
 # Riffado design system
 
 Living record of design decisions for the 2026 redesign (web, iOS, Android).
-Source of truth for visuals: Paper file `riffado` (pages: 01 Foundations, 02 Web app, 03 Mobile app).
+Source of truth for web visuals: this file and `src/app/globals.css` (Apple restyle, 2026-12-26). The Paper file `riffado` still shows the previous cream and terracotta design.
 Update this file in the same session a decision is made. If a rule here and a design disagree, fix one of them before moving on.
 
-Last updated: 2026-11-23
+Last updated: 2026-12-26
 
 ---
 
@@ -69,47 +69,38 @@ Decided 2026-10-02: Sign in with ChatGPT, phone-mic recording and "Only this pho
 
 ## 3. Color
 
-Palette is fixed (existing brand). One accent.
+Apple neutrals with one tint, purple. Decided 2026-12-26, replacing cream and terracotta. Values live in `src/app/globals.css`.
 
-| Token | Hex | Role |
-|---|---|---|
-| `--color-background` | `#FAF9F5` | Cream ground (light) |
-| `--color-surface` | `#F5F4EE` | Sidebar, quiet surface |
-| `--color-card` | `#FFFFFF` | Raised surface, reader |
-| `--color-secondary` | `#E9E6DC` | Selected row, hover |
-| `--color-border` | `#DAD9D4` | Hairlines |
-| `--color-muted` | `#66655E` (web, was `#83827D`) | Tertiary text and small metadata. Darkened 2026-11-23 so 12-13px labels pass 4.5:1 on cream and on the Sand selected row |
-| `--color-subtle` | `#535146` | Secondary text |
-| `--color-foreground` | `#3D3929` | Body text |
-| `--color-ink` | `#141413` | Headlines, primary buttons |
-| `--color-night` / `-deep` / `-raised` | `#262624` / `#1A1915` / `#30302E` | Immersive dark (recording, pairing, transfer, player) |
-| `--color-night-text` | `#C3C0B6` | Text on night |
-| `--color-primary` | `#C96442` | Terracotta. The one accent. |
-| `--color-primary-bright` | `#D97757` | Terracotta on night |
-| `--color-led-active` | `#11AD32` | Connected, synced, ready |
-| `--color-led-warning` | `#D9A514` | Working, waiting |
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `--background` | `#F5F5F7` | `#1C1C1E` | App ground |
+| `--sidebar` | `#ECECF0` | `#141416` | Sidebar (translucent) |
+| `--card` | `#FFFFFF` | `#2C2C2E` | Raised surface |
+| `--strong` | `#1D1D1F` | `#F5F5F7` | Headlines |
+| `--foreground` | `#2C2C2E` | `#D1D1D6` | Body text |
+| `--muted-foreground` | `#636366` | `#A1A1A6` | Metadata |
+| `--border` | `#E0E0E5` | `#3A3A3C` | Hairlines |
+| `--tint` / `--primary` | `#8944AB` | `#BF5AF2` / `#9D4EC4` | Text and marks / filled buttons |
+| `--destructive` | `#D70015` | `#FF453A` | Errors and destructive buttons |
 
 Rules:
-- Terracotta marks one thing per view: the primary live/record action, the playhead, the active timestamp, or something that needs the user. Never decoration.
-- Status uses LED colors as 7px dots, never as filled backgrounds.
-- Switches "on" are ink, not terracotta (several toggles on one screen would spend the accent). Sign out is ink too; the selected tab already uses terracotta.
-- Night surfaces are for immersive moments (recording, pairing, transfer, playback) in light mode.
-- Dark mode (web, designed 2026-11-23, Paper page 08): sidebar `#1F1E1D`; list, reader and settings content Night `#262624`; cards, menus, inputs, player Night-raised `#30302E`; hairlines `#3E3E38`. Text: strong `#FAF9F5`, body `#C3C0B6`, muted `#A3A196`. Primary buttons, selected chips and switches that are on are `#FAF9F5` with ink text. Selected row `#1A1915` + 2px `#FAF9F5` leading stripe; active nav item Night-raised. The player keeps its own raised surface, a 1px border and a deeper shadow so it stands apart from the night reader. Status dots brighten: `#3FCF5C`, `#E8B931`; terracotta becomes `#D97757`.
+- Primary buttons, switches that are on, the selected row stripe and the active nav icon take the tint.
+- Status uses green and yellow as 7px dots, never as filled backgrounds.
+- Speakers have their own colours (`--voice-1` to `--voice-6`), used only to tell voices apart.
 
 ## 4. Type
 
-| Role | Font | Spec |
-|---|---|---|
-| Display | Funnel Display 500 | 40-72px, tracking -0.04 to -0.045em, line-height ~1.0 |
-| Title | Funnel Display 600 | 20-34px, tracking -0.02 to -0.03em |
-| Reading | Funnel Sans 400 | 17-19px / 27-31px line-height |
-| UI | Funnel Sans 400/500/600 | 13-16px |
-| Signal | Doto 700-900, `font-variation-settings: 'ROND' 100` | Timers, counts, live numbers only |
+System fonts only: SF Pro on Apple devices, the platform UI font elsewhere. No web fonts.
+
+| Role | Spec |
+|---|---|
+| Large title | 40px 700 (28px on phones), tracking -0.022em |
+| Title | 22-34px 600-700 |
+| Reading | 17px / 26-28px |
+| UI | 13-15px 400/500/600 |
+| Numbers | `tabular-nums`; `font-dot` is SF Pro Rounded for live counts |
 
 Rules:
-- Doto always uses round dots (`ROND 100`) so it matches the dot-matrix logo. Square Doto is not allowed.
-- Doto is reserved for numbers that are alive (timers, progress, counts). Never for words or labels.
-- Use `font-variant-numeric: tabular-nums` for durations and timestamps in Funnel Sans.
 - Minimum text size 12px, and 12px only for metadata. Body on mobile >= 15px.
 - Avoid overusing spaced em dashes in copy (repo rule).
 
@@ -123,8 +114,8 @@ Follows Apple's practice: continuous corners and concentric radii.
 |---|---|---|
 | `--radius-inner` | 12px | Icon tiles, thumbnails, fields inside cards |
 | `--radius-control` | 15px | Buttons and inputs 44-54pt tall |
-| `--radius-card` | 30px | Cards with 16pt padding |
-| `--radius-sheet` | 56px | Floating sheets, concentric with the device corner |
+| `--radius-card` | 24px | Cards with 16pt padding |
+| `--radius-sheet` | 40px | Floating sheets, concentric with the device corner |
 
 **Concentricity.** A nested shape's radius = parent radius - padding between them (min ~8px). Do not use the same radius at every nesting level.
 
@@ -133,30 +124,27 @@ Follows Apple's practice: continuous corners and concentric radii.
 - Circular controls: play, record, avatars, status dots, icon-only glass buttons.
 - Toggles/switches, progress dots, the NotePin device silhouette.
 
+**Web (2026-12-26):** buttons, segmented controls and the search field are capsules.
+
 **Not pills:**
-- Content buttons: rounded rectangle (`--radius-control`).
 - Status: dot + text, no container.
 - Speaker labels: avatar + name, no container.
 - Timestamps, playback speed, metadata tags: plain text.
-- Filters and segmented controls: small radius (8-12px), not capsules.
 
-## 6. Liquid Glass (iOS 26)
+## 6. Glass
 
-Liquid Glass ships in iOS 26 (and iPadOS/macOS 26). iOS 17 and 18 do not have it.
+### Web
 
-- **Glass is for the navigation layer only**: tab bar, nav bar buttons, toolbars, floating mini player, floating sheets. Content (cards, lists, transcripts) is never glass.
-- Content must scroll **behind** glass. Design screens so content visibly passes under the tab bar and toolbars.
-- Tab bar: floating capsule inset 16pt from edges, 28pt from bottom; selected tab gets an inner tinted capsule and terracotta icon/label. Record is a separate tinted glass circle at the trailing end (like the iOS 26 search tab role).
-- Nav bar items are 44pt glass circles or grouped glass capsules. Never bare 22px icons (tap target).
-- Glass recipe in mockups (approximates the real material; production uses the system material):
-  - Light: `rgba(255,255,255,0.56)` + `backdrop-filter: blur(24px) saturate(180%)` + 1px `rgba(255,255,255,0.8)` rim + soft shadow + inner top highlight.
-  - Dark (on night): `rgba(58,58,55,0.5)` + same blur + 1px `rgba(255,255,255,0.14)` rim.
-  - Tinted (record): terracotta at 88% with glass rim.
-- **Fallback (iOS 17-18, Android):** same layout, standard blur material (`.regularMaterial` / Material 3 surface). No layout differences between versions.
-- **Minimum iOS: 26 at launch** (decided 2026-10-02). Lowering it later is planned for and cheap if:
-  - all glass goes through one wrapper component (e.g. `GlassSurface`) that renders the system material on 26 and the standard blur fallback below it;
-  - no iOS 26-only API is called outside that wrapper without an availability check.
-- The non-glass fallback must be designed anyway, because Android has no Liquid Glass. Same layout, standard material.
+- Glass controls come from [Liquid Glass UI](https://liquidglass.onemorethink.dev), installed verbatim in `src/components/liquid-glass/`. Don't edit those files.
+- Used for: the recording tabs (lens), filter rows (segmented control), the player's play button.
+- Bars and floating surfaces (sidebar, player, menus, dialogs) are translucent system materials: a tinted fill with backdrop blur. Content is never glass.
+- The components need WebGL2 and fall back to plain CSS without it.
+
+### iOS 26
+
+- **Glass is for the navigation layer only**: tab bar, nav bar buttons, toolbars, floating mini player, floating sheets.
+- Content must scroll **behind** glass.
+- Use the system material through one wrapper (`GlassSurface`), with a standard blur fallback below iOS 26.
 
 ## 6a. Android (Material 3)
 
@@ -182,19 +170,20 @@ Paper page "03b — Android". Same layout, content, colors, type and dot languag
 - **Speaker:** avatar circle + name. Unknown speaker = terracotta name and "?" avatar, no dashed chip.
 - **Voice match card:** suggestion + two buttons (confirm / someone else) + "voices stay on your server" note.
 - **Correction popover:** wrong -> right field, Fix button, "Always fix this" switch with scope count ("Also corrects 23 past recordings").
-- **Player:** night bar, terracotta play/pause circle, dot waveform (played = cream, rest = dim, playhead = terracotta). On iOS 26 the floating mini player is a glass capsule.
+- **Player (web):** floating translucent panel. Waveform between current and total time; below it speed, transport with a tinted glass play button, and volume.
+- **Waveform:** rounded 3px bars on a 5px grid. Played = tint gradient, rest = grey, playhead = a thin glowing line. With two or more speakers each bar takes its speaker colour, dimmed until played.
 - **Transcript actions:** one entry point per platform, same verbs. Mobile: long-press a paragraph -> lifted paragraph + glass context menu (Mark as highlight, Play from here, Fix a word, Change speaker, Copy). Web: hover a paragraph -> small toolbar (Mark, Play, Copy); clicking a word opens the correction popover. Mark is always first and terracotta.
 - **Sheets (iOS 26):** partial sheets float inset 8pt from the screen edges with `--radius-sheet`, light glass at ~94% so text stays readable over the scrim.
 - **Device imagery:** real product photos from the "imports from figma" page, cropped to the device shape. Used for recognition (pairing, transfer, library card, recorders list, web sidebar).
-- **Menus (web):** one recording action list, shown identically from the row "…" menu, a right-click on the row, and the recording's More button: Rename, Download audio | Transcribe or Re-transcribe, Transcribe in browser | Summarize or Regenerate summary (submenu of summary styles, your own prompts after a separator), Delete summary | Delete recording. Items that don't apply are hidden, never disabled. Surface: card, 16px squircle, 6px padding, soft border + shadow; items 36px, 10px radius, 16px line icon, 14px ink label; hover = Sand. Delete is ink like every item (no red, no terracotta); the confirm dialog carries the weight. Menus grow from their trigger (or the cursor for right-click), ~150 ms ease-out, from scale 0.97. Paper: 01 Foundations > System > 04 Menus & dialogs.
+- **Menus (web):** one recording action list, shown identically from the row "…" menu, a right-click on the row, and the recording's More button: Rename, Download audio | Transcribe or Re-transcribe, Transcribe in browser | Summarize or Regenerate summary (submenu of summary styles, your own prompts after a separator), Delete summary | Delete recording. Items that don't apply are hidden, never disabled. Surface: translucent card, 16px squircle, 6px padding, soft shadow; items 36px, 10px radius, 16px line icon, 14px label; hover = grey. Delete looks like every other item; the confirm dialog carries the weight. Menus grow from their trigger (or the cursor for right-click), ~150 ms ease-out, from scale 0.97. Paper: 01 Foundations > System > 04 Menus & dialogs.
 - **Confirm dialog:** card, 30px squircle, 24px padding, Funnel Display 22/600 title, the item's name in medium ink inside the body, Cancel (outline) then the action (ink), labelled with the verb ("Delete recording"), never "OK".
 - **Motion (web):** tokens in globals.css. Press 0.96 / 150 ms; tooltips 125 ms, first only; on-screen movement --ease-in-out; phone push 24 px / 200 ms in, 150 ms out; list reflow 200 ms on delete/upload only; ⌘K and keyboard actions never animate; content the user came for never animates in.
 - **Toasts (web):** ding (`@yusufceng1z/ding-react`, pinned), one region at the top centre, following the app theme. Decided 2026-11-22, replacing sonner. Toasts close on their own (errors after 8 s, others after 5 s; hover pauses). A toast with a button (e.g. "Report") stays until closed with x, Esc or a swipe. Covering content underneath is accepted. Repeats collapse into a counter. Sound follows the "Notification sound" setting: errors and newly synced recordings only.
 
 ## 9. Signature elements
 
-- **Dot-matrix language** from the logo: dot waveforms, round Doto numerals, dot progress bars, dot radar on pairing. Keep dots round and on a grid.
-- One immersive dark moment per flow (welcome, pairing, transfer, live recording).
+- **The waveform.** Rounded bars in the player and, as a static gradient band, on the sign-in pages.
+- The logo keeps its dot matrix.
 
 ## 10. Copy rules
 

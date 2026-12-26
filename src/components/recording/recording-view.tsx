@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import type * as React from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import {
     RecordingPlayer,
@@ -13,6 +13,7 @@ import {
     type BrowserTranscription,
     useBrowserTranscription,
 } from "@/components/dashboard/transcribe-in-browser-button";
+import { GlassLens } from "@/components/liquid-glass/glass-lens";
 import {
     displayTitle,
     formatRecordedAt,
@@ -104,7 +105,7 @@ interface RecordingViewProps {
 /**
  * The recording reader shared by the dashboard pane and the standalone
  * recording page: top bar, big title with meta, Overview / Transcript
- * tabs, and the night player floating over the bottom of the content.
+ * tabs, and the player floating over the bottom of the content.
  *
  * Fills its parent on lg+; below lg it covers the screen (fixed) with the
  * player docked at the bottom, so the library list underneath keeps its
@@ -369,51 +370,6 @@ export function RecordingView({
         if (startAt !== undefined) playerRef.current?.playFrom(startAt);
     }, [startAt]);
 
-    const tabListRef = useRef<HTMLDivElement>(null);
-    const indicatorRef = useRef<HTMLSpanElement>(null);
-    const placedForRef = useRef<string | null>(null);
-    // One indicator travels between the tabs (transform only). It
-    // animates only after its first placement, so it never slides in on
-    // load or when another recording opens.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: `tab` changes which trigger is active, so the indicator moves
-    useLayoutEffect(() => {
-        const list = tabListRef.current;
-        const bar = indicatorRef.current;
-        if (!list || !bar) return;
-        if (placedForRef.current !== shownId) {
-            placedForRef.current = shownId;
-            delete bar.dataset.ready;
-        }
-        const place = () => {
-            const active = list.querySelector<HTMLElement>(
-                '[role="tab"][data-state="active"]',
-            );
-            if (!active) return;
-            const x = active.offsetLeft;
-            const w = active.offsetWidth;
-            if (window.matchMedia?.("(min-width: 64rem)").matches) {
-                bar.style.width = "";
-                bar.style.transform = `translateX(${x}px) scaleX(${w})`;
-            } else {
-                bar.style.width = `${w}px`;
-                bar.style.transform = `translateX(${x}px)`;
-            }
-        };
-        place();
-        const frame = requestAnimationFrame(() => {
-            bar.dataset.ready = "";
-        });
-        if (typeof ResizeObserver === "undefined") {
-            return () => cancelAnimationFrame(frame);
-        }
-        const observer = new ResizeObserver(place);
-        observer.observe(list);
-        return () => {
-            cancelAnimationFrame(frame);
-            observer.disconnect();
-        };
-    }, [tab, shownId]);
-
     return (
         <article
             aria-label={displayTitle(recording.filename)}
@@ -460,9 +416,9 @@ export function RecordingView({
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
                 <div className="flex min-h-full flex-col px-5 pt-4.5 lg:px-10 lg:pt-7 xl:px-24">
-                    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 lg:gap-9">
+                    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 lg:gap-7">
                         <header className="flex flex-col gap-2.5 xl:gap-4.5">
-                            <h1 className="font-display text-document-title-compact font-medium text-strong xl:text-document-title">
+                            <h1 className="font-display text-document-title-compact font-bold text-strong xl:text-document-title">
                                 <RecordingTitle
                                     variant="display"
                                     recordingId={recording.id}
@@ -490,22 +446,23 @@ export function RecordingView({
                         <TabsPrimitive.Root
                             value={tab}
                             onValueChange={(next) => setTab(next as Tab)}
-                            className="flex flex-col gap-5 lg:gap-9"
+                            className="flex flex-col gap-5 lg:gap-7"
                         >
                             <TabsPrimitive.List
-                                ref={tabListRef}
                                 aria-label="Recording sections"
-                                className="squircle relative flex rounded-[var(--radius-item)] bg-surface p-0.75 lg:gap-7 lg:rounded-none lg:border-b lg:border-border lg:bg-transparent lg:p-0"
+                                data-glass-host=""
+                                className="relative isolate flex w-full gap-1 rounded-full bg-foreground/6 p-1 lg:w-80"
                             >
-                                <span
-                                    ref={indicatorRef}
-                                    aria-hidden="true"
-                                    className="squircle pointer-events-none absolute top-0.75 bottom-0.75 left-0 origin-left rounded-[var(--radius-control)] bg-reader shadow-sm motion-safe:data-[ready]:transition-transform motion-safe:data-[ready]:duration-(--duration-indicator) motion-safe:data-[ready]:ease-(--ease-in-out) lg:top-auto lg:-bottom-px lg:h-0.5 lg:w-px lg:rounded-none lg:bg-strong lg:shadow-none"
+                                <GlassLens value={tab} />
+                                <TabTrigger
+                                    value="overview"
+                                    label="Overview"
+                                    selected={tab === "overview"}
                                 />
-                                <TabTrigger value="overview" label="Overview" />
                                 <TabTrigger
                                     value="transcript"
                                     label="Transcript"
+                                    selected={tab === "transcript"}
                                 />
                             </TabsPrimitive.List>
                             <TabsPrimitive.Content
@@ -598,29 +555,28 @@ export function RecordingView({
 const TAB_PANEL_CLASS =
     "squircle rounded-[var(--radius-inner)] outline-none focus-visible:outline-[3px] focus-visible:outline-offset-6 focus-visible:outline-solid focus-visible:outline-ring/50";
 
-function TabTrigger({ value, label }: { value: Tab; label: string }) {
+function TabTrigger({
+    value,
+    label,
+    selected,
+}: {
+    value: Tab;
+    label: string;
+    selected: boolean;
+}) {
     return (
         <TabsPrimitive.Trigger
             value={value}
-            className={cn(
-                "group squircle relative z-10 flex h-8.5 flex-1 items-center justify-center rounded-[var(--radius-control)] text-ui text-subtle outline-none transition-colors duration-(--duration-indicator) ease-(--ease-in-out) select-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                "data-[state=active]:text-strong",
-                "lg:-mb-px lg:h-auto lg:flex-none lg:rounded-none lg:border-b-2 lg:border-transparent lg:pb-3",
-                "hover:text-strong",
-            )}
+            className="relative flex h-8 flex-1 items-center justify-center rounded-full text-ui font-semibold text-subtle outline-none transition-colors duration-200 select-none hover:text-strong focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=active]:text-strong"
         >
-            {/* The bold copy reserves the active width so tabs never shift. */}
-            <span className="grid">
+            {selected ? (
                 <span
                     aria-hidden="true"
-                    className="invisible col-start-1 row-start-1 font-semibold"
-                >
-                    {label}
-                </span>
-                <span className="col-start-1 row-start-1 font-medium group-data-[state=active]:font-semibold">
-                    {label}
-                </span>
-            </span>
+                    data-glass-highlight=""
+                    className="absolute inset-0 rounded-full bg-white shadow-sm dark:bg-night-border [[data-glass-moving]_&]:opacity-0"
+                />
+            ) : null}
+            <span className="relative z-20">{label}</span>
         </TabsPrimitive.Trigger>
     );
 }

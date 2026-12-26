@@ -68,7 +68,7 @@ export function ChoiceChips<T extends string>({
                 <RadioGroup.Item
                     key={option.value}
                     value={option.value}
-                    className="motion-press squircle relative h-8 rounded-[var(--radius-small)] border border-border px-3 text-small leading-4.5 font-medium text-strong outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=checked]:border-strong data-[state=checked]:bg-strong data-[state=checked]:text-background dark:data-[state=checked]:text-ink data-[state=unchecked]:hover:bg-accent"
+                    className="motion-press squircle relative h-8 rounded-[var(--radius-small)] border border-border px-3 text-small leading-4.5 font-medium text-strong outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=unchecked]:hover:bg-accent"
                 >
                     {option.label}
                 </RadioGroup.Item>
@@ -85,7 +85,7 @@ export function Checkbox({
     return (
         <CheckboxPrimitive.Root
             className={cn(
-                "flex size-4.5 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-input bg-reader outline-none transition-colors duration-150 ease-[ease] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-strong data-[state=checked]:bg-strong data-[state=checked]:text-background dark:data-[state=checked]:text-ink",
+                "flex size-4.5 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-input bg-reader outline-none transition-colors duration-150 ease-[ease] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground",
                 className,
             )}
             {...props}

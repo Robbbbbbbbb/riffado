@@ -93,7 +93,7 @@ export function DevSection() {
                                     {plaudInfo.reachable ? (
                                         <CheckCircle2 className="size-4 text-status-ready" />
                                     ) : (
-                                        <XCircle className="size-4 text-terracotta" />
+                                        <XCircle className="size-4 text-tint" />
                                     )}
                                     <span>
                                         {plaudInfo.reachable

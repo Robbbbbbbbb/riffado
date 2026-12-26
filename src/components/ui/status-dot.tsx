@@ -7,7 +7,7 @@ export type StatusTone = "ready" | "working" | "attention" | "idle";
 const toneClass: Record<StatusTone, string> = {
     ready: "bg-status-ready",
     working: "bg-status-working motion-breathe",
-    attention: "bg-terracotta",
+    attention: "bg-tint",
     idle: "border-[1.5px] border-muted-foreground bg-transparent",
 };
 

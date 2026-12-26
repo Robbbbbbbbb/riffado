@@ -193,7 +193,7 @@ export function WorkstationEmptyState({
 function Heading({ title, body }: { title: string; body: string }) {
     return (
         <div className="flex flex-col items-center gap-3 text-center">
-            <h2 className="font-display text-pane-title font-medium text-strong sm:text-display">
+            <h2 className="font-display text-pane-title font-bold text-strong sm:text-display">
                 {title}
             </h2>
             <p className="max-w-130 text-reading text-subtle">{body}</p>

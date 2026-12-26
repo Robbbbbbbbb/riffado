@@ -118,7 +118,7 @@ export function FieldInput({ className, ...props }: ComponentProps<"input">) {
                 "transition-[border-color,box-shadow] duration-(--duration-press) ease-[ease]",
                 "placeholder:text-muted-foreground",
                 "focus:border-strong focus:ring-[3px] focus:ring-strong/10",
-                "aria-invalid:border-terracotta aria-invalid:ring-[3px] aria-invalid:ring-terracotta/16 aria-invalid:focus:border-terracotta aria-invalid:focus:ring-terracotta/16",
+                "aria-invalid:border-tint aria-invalid:ring-[3px] aria-invalid:ring-tint/16 aria-invalid:focus:border-tint aria-invalid:focus:ring-tint/16",
                 "disabled:cursor-not-allowed disabled:opacity-50",
                 className,
             )}

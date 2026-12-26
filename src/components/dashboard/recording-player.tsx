@@ -31,14 +31,14 @@ interface RecordingPlayerProps extends PlayerPreferences {
 }
 
 /**
- * Night player bar for a single recording. State is owned by
+ * Floating player for a single recording. State is owned by
  * usePlaybackEngine (audio element + transport state); keyboard
  * shortcuts by usePlaybackKeyboard; waveform peaks by useWaveform.
  * This component is the composition root + the hidden <audio> element
  * the engine writes to. Placement (floating or docked) is the parent's.
  *
  * `scrubberStyle`: `"slider"` always renders a slider; `"waveform"`
- * renders the dot waveform (flat until peaks are decoded).
+ * renders the waveform (flat until peaks are decoded).
  */
 export function RecordingPlayer({
     recording,
@@ -102,7 +102,7 @@ export function RecordingPlayer({
         <section
             aria-label="Player"
             className={cn(
-                "squircle rounded-[var(--radius-card)] bg-player py-1.5 pr-4 pl-1.5 shadow-player lg:py-2.5 lg:pr-3.5 lg:pl-2.5",
+                "squircle rounded-[var(--radius-card)] bg-player px-4 pt-3 pb-2.5 shadow-player backdrop-blur-2xl backdrop-saturate-180 lg:px-5",
                 className,
             )}
         >

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { LogoWordmark } from "@/components/icons/logo";
-import { DotWaveformBand } from "@/components/ui/dot-waveform-band";
+import { WaveformBand } from "@/components/ui/waveform-band";
 import { cn } from "@/lib/utils";
 import { AGPL_LICENSE_URL, APP_SOURCE_URL } from "@/lib/version";
 
@@ -19,7 +19,7 @@ interface AuthShellProps {
 /**
  * Page frame for sign-in, account creation, password reset and the
  * suspended notice: a quiet page, the wordmark top left, one column pinned
- * to the top and the dot-waveform band along the bottom.
+ * to the top and the waveform band along the bottom.
  */
 export function AuthShell({
     offset = "default",
@@ -53,7 +53,7 @@ export function AuthShell({
                     <AuthSourceLine />
                 </div>
             </main>
-            <DotWaveformBand className="absolute inset-x-0 -bottom-7.5 -z-10 sm:bottom-0" />
+            <WaveformBand className="absolute inset-x-0 -bottom-7.5 -z-10 sm:bottom-0" />
         </div>
     );
 }
@@ -108,7 +108,7 @@ export function AuthHeading({
                 children && tone === "body" ? "gap-3.5" : "gap-2.5",
             )}
         >
-            <h1 className="font-display text-document-title-compact font-medium text-strong sm:text-page-title">
+            <h1 className="font-display text-document-title-compact font-bold text-strong sm:text-page-title">
                 {title}
             </h1>
             {children ? (

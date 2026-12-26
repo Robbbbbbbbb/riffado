@@ -72,26 +72,25 @@ function contrast(a: string, b: string): number {
     return (hi + 0.05) / (lo + 0.05);
 }
 
-describe("dark mode tokens (DESIGN.md section 3, Paper page 08)", () => {
-    it("maps surfaces, text and status to the Paper dark palette", () => {
-        expect(hex(dark, "--sidebar")).toBe("#1f1e1d");
-        expect(hex(dark, "--background")).toBe("#262624");
-        expect(hex(dark, "--reader")).toBe("#262624");
-        expect(hex(dark, "--card")).toBe("#30302e");
-        expect(hex(dark, "--menu-surface")).toBe("#30302e");
-        expect(hex(dark, "--dialog-surface")).toBe("#30302e");
-        expect(hex(dark, "--player-surface")).toBe("#30302e");
-        expect(hex(dark, "--accent")).toBe("#30302e");
-        expect(hex(dark, "--border")).toBe("#3e3e38");
-        expect(hex(dark, "--hairline")).toBe("#3e3e38");
-        expect(hex(dark, "--strong")).toBe("#faf9f5");
-        expect(hex(dark, "--foreground")).toBe("#c3c0b6");
-        expect(hex(dark, "--muted-foreground")).toBe("#a3a196");
-        expect(hex(dark, "--status-ready")).toBe("#3fcf5c");
-        expect(hex(dark, "--status-working")).toBe("#e8b931");
-        expect(hex(dark, "--terracotta")).toBe("#d97757");
-        expect(hex(dark, "--terracotta-wash")).toBe("#34271f");
-        expect(hex(dark, "--row-selected")).toBe("#1a1915");
+describe("dark mode tokens (DESIGN.md section 3)", () => {
+    it("maps surfaces, text and status to the dark palette", () => {
+        expect(hex(dark, "--sidebar")).toBe("#141416");
+        expect(hex(dark, "--background")).toBe("#1c1c1e");
+        expect(hex(dark, "--reader")).toBe("#1c1c1e");
+        expect(hex(dark, "--card")).toBe("#2c2c2e");
+        expect(hex(dark, "--menu-surface")).toBe("#2c2c2e");
+        expect(hex(dark, "--dialog-surface")).toBe("#2c2c2e");
+        expect(hex(dark, "--accent")).toBe("#2c2c2e");
+        expect(hex(dark, "--border")).toBe("#3a3a3c");
+        expect(hex(dark, "--hairline")).toBe("#3a3a3c");
+        expect(hex(dark, "--strong")).toBe("#f5f5f7");
+        expect(hex(dark, "--foreground")).toBe("#d1d1d6");
+        expect(hex(dark, "--muted-foreground")).toBe("#a1a1a6");
+        expect(hex(dark, "--status-ready")).toBe("#32d74b");
+        expect(hex(dark, "--status-working")).toBe("#ffd60a");
+        expect(hex(dark, "--tint")).toBe("#bf5af2");
+        expect(hex(dark, "--tint-wash")).toBe("#33213d");
+        expect(hex(dark, "--row-selected")).toBe("#38284a");
     });
 
     it("keeps muted and body text at 4.5:1 on every dark surface", () => {

@@ -6,7 +6,7 @@
 
 /** Card surface, 16px squircle, 6px padding, soft border and shadow. */
 export const menuSurfaceClass =
-    "motion-popover squircle z-50 overflow-x-hidden overflow-y-auto rounded-[var(--radius-menu)] border border-menu-border bg-menu-surface p-1.5 text-strong shadow-menu outline-none";
+    "motion-popover squircle z-50 overflow-x-hidden overflow-y-auto rounded-[var(--radius-menu)] bg-menu-surface/80 p-1.5 text-strong shadow-menu outline-none backdrop-blur-2xl backdrop-saturate-180";
 
 /** 36px row, 10px squircle, 16px subtle icon, 14px ink label. */
 export const menuItemClass =

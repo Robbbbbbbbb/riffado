@@ -3,7 +3,7 @@
  *
  * Recording view (W2 redesign): Overview opens by default when a summary
  * exists and Transcript otherwise, the More menu keeps every recording
- * action, there is no Share entry point, and the night player renders
+ * action, there is no Share entry point, and the player renders
  * the dot waveform as its scrubber.
  */
 
@@ -179,7 +179,7 @@ describe("RecordingView tabs", () => {
         expect(
             screen
                 .getByRole("button", { name: "Transcribe in browser" })
-                .className.includes("bg-ink"),
+                .className.includes("bg-primary"),
         ).toBe(true);
         expect(
             screen
@@ -306,7 +306,7 @@ describe("RecordingView top bar", () => {
 });
 
 describe("RecordingView player", () => {
-    it("renders the dot waveform as the scrubber", () => {
+    it("renders the waveform as the scrubber", () => {
         mockFetch(null);
         renderView(recording(), [TRANSCRIPT]);
 
@@ -314,7 +314,7 @@ describe("RecordingView player", () => {
         expect(player).not.toBeNull();
         expect(screen.getByRole("button", { name: "Play" })).not.toBeNull();
         const scrubber = screen.getByRole("slider", { name: "Seek" });
-        expect(scrubber.querySelectorAll("circle").length).toBeGreaterThan(0);
+        expect(scrubber.querySelectorAll("rect").length).toBeGreaterThan(0);
         expect(scrubber.getAttribute("aria-valuetext")).toBe("00:00 of 23:41");
     });
 

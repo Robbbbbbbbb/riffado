@@ -18,9 +18,9 @@ import {
     useRef,
     useState,
 } from "react";
-import { NightSlider } from "@/components/recording/night-slider";
-import { DotWaveform } from "@/components/ui/dot-waveform";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { Slider } from "@/components/ui/slider";
+import { BAR_STEP, Waveform } from "@/components/ui/waveform";
 import { formatTimeLike } from "@/lib/format-duration";
 import { snippetAt } from "@/lib/transcription/segments-view";
 import { cn } from "@/lib/utils";
@@ -54,9 +54,8 @@ interface Props {
 }
 
 /**
- * The night player bar: terracotta play/pause, skip back/forward, the
- * current time, the scrubber (dot waveform, or a slider when the user
- * picked "slider"), total time, speed and volume.
+ * The player: the waveform (or a slider when the user picked "slider")
+ * between the current and total time, then speed, transport and volume.
  *
  * Pure presentation: state lives in usePlaybackEngine and the parent
  * wires the callbacks. Arrow keys and Space are handled globally by
@@ -87,104 +86,117 @@ export function RecordingPlayerControls({
         (waveformStatus === "skipped" || waveformStatus === "error");
 
     return (
-        <div className="flex items-center gap-3 lg:gap-3.5">
-            <button
-                type="button"
-                onClick={onTogglePlay}
-                aria-label={isPlaying ? "Pause" : "Play"}
-                className="motion-press flex size-11.5 shrink-0 items-center justify-center rounded-full bg-terracotta-bright text-night-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-terracotta-bright/40 lg:size-12"
-            >
-                {isPlaying ? (
-                    <Pause className="size-4 fill-current" strokeWidth={0} />
-                ) : (
-                    <Play
-                        className="ml-0.5 size-4 fill-current"
-                        strokeWidth={0}
-                    />
-                )}
-            </button>
-
-            <NightIconButton
-                label={`Back ${SKIP_SECONDS} seconds`}
-                onClick={() => onSkip(-SKIP_SECONDS)}
-                disabled={seekDisabled}
-                className="max-sm:hidden"
-            >
-                <RotateCcw className="size-5" strokeWidth={1.8} />
-            </NightIconButton>
-            <NightIconButton
-                label={`Forward ${SKIP_SECONDS} seconds`}
-                onClick={() => onSkip(SKIP_SECONDS)}
-                disabled={seekDisabled}
-                className="max-sm:hidden"
-            >
-                <RotateCw className="size-5" strokeWidth={1.8} />
-            </NightIconButton>
-
-            <span
-                className="shrink-0 text-small font-medium tabular-nums text-night-foreground"
-                aria-live="off"
-            >
-                {formatTimeLike(currentTime, duration)}
-            </span>
-
-            <SnippetArea segments={segments} duration={duration}>
-                {scrubberStyle === "slider" ? (
-                    <NightSlider
-                        value={[ratio * 100]}
-                        onValueChange={(value) =>
-                            onSeekRatio((value[0] ?? 0) / 100)
-                        }
-                        max={100}
-                        step={0.1}
-                        disabled={seekDisabled}
-                        aria-label="Seek"
-                    />
-                ) : (
-                    <DotScrubber
-                        peaks={waveformPeaks ?? NO_PEAKS}
-                        ratio={ratio}
-                        currentTime={currentTime}
-                        duration={duration}
-                        disabled={seekDisabled}
-                        busy={waveformStatus === "decoding"}
-                        onSeekRatio={onSeekRatio}
-                    />
-                )}
-            </SnippetArea>
-
-            <span className="shrink-0 text-small tabular-nums text-night-text">
-                {formatTimeLike(duration, duration)}
-            </span>
-
-            {canGenerateWaveform ? (
-                <NightIconButton
-                    label={
-                        waveformStatus === "error"
-                            ? "Retry waveform"
-                            : "Generate waveform"
-                    }
-                    onClick={onDecodeWaveform}
-                    className="max-sm:hidden"
+        <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-3">
+                <span
+                    className="min-w-11 shrink-0 text-small font-medium tabular-nums text-strong"
+                    aria-live="off"
                 >
-                    <AudioWaveform className="size-4" strokeWidth={1.8} />
-                </NightIconButton>
-            ) : null}
+                    {formatTimeLike(currentTime, duration)}
+                </span>
 
-            <button
-                type="button"
-                onClick={onCycleSpeed}
-                aria-label={`Playback speed ${formatSpeed(playbackSpeed)}. Click to change.`}
-                className="motion-press flex h-7 w-10 shrink-0 items-center justify-center rounded-md text-xs font-semibold tabular-nums text-night-text outline-none hover:text-night-foreground focus-visible:ring-[3px] focus-visible:ring-night-text/40"
-            >
-                {formatSpeed(playbackSpeed)}
-            </button>
+                <SnippetArea segments={segments} duration={duration}>
+                    {scrubberStyle === "slider" ? (
+                        <Slider
+                            value={[ratio * 100]}
+                            onValueChange={(value) =>
+                                onSeekRatio((value[0] ?? 0) / 100)
+                            }
+                            max={100}
+                            step={0.1}
+                            disabled={seekDisabled}
+                            aria-label="Seek"
+                        />
+                    ) : (
+                        <WaveformScrubber
+                            peaks={waveformPeaks ?? NO_PEAKS}
+                            ratio={ratio}
+                            currentTime={currentTime}
+                            duration={duration}
+                            segments={segments}
+                            disabled={seekDisabled}
+                            busy={waveformStatus === "decoding"}
+                            onSeekRatio={onSeekRatio}
+                        />
+                    )}
+                </SnippetArea>
 
-            <VolumeControl
-                volume={volume}
-                onVolumeChange={onVolumeChange}
-                onToggleMute={onToggleMute}
-            />
+                <span className="min-w-11 shrink-0 text-right text-small tabular-nums text-muted-foreground">
+                    {formatTimeLike(duration, duration)}
+                </span>
+            </div>
+
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                <div className="flex items-center gap-1">
+                    <button
+                        type="button"
+                        onClick={onCycleSpeed}
+                        aria-label={`Playback speed ${formatSpeed(playbackSpeed)}. Click to change.`}
+                        className="motion-press flex h-8 min-w-11 items-center justify-center rounded-full bg-foreground/6 px-2.5 text-xs font-semibold tabular-nums text-strong outline-none hover:bg-foreground/10 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    >
+                        {formatSpeed(playbackSpeed)}
+                    </button>
+                    {canGenerateWaveform ? (
+                        <PlayerIconButton
+                            label={
+                                waveformStatus === "error"
+                                    ? "Retry waveform"
+                                    : "Generate waveform"
+                            }
+                            onClick={onDecodeWaveform}
+                        >
+                            <AudioWaveform
+                                className="size-4"
+                                strokeWidth={1.8}
+                            />
+                        </PlayerIconButton>
+                    ) : null}
+                </div>
+
+                <div className="flex items-center gap-3">
+                    <PlayerIconButton
+                        label={`Back ${SKIP_SECONDS} seconds`}
+                        onClick={() => onSkip(-SKIP_SECONDS)}
+                        disabled={seekDisabled}
+                    >
+                        <RotateCcw className="size-5" strokeWidth={1.8} />
+                    </PlayerIconButton>
+                    <GlassButton
+                        material="tinted"
+                        size="lg"
+                        onClick={onTogglePlay}
+                        aria-label={isPlaying ? "Pause" : "Play"}
+                        className="w-12 !px-0 bg-primary text-primary-foreground"
+                    >
+                        {isPlaying ? (
+                            <Pause
+                                className="size-4.5 fill-current"
+                                strokeWidth={0}
+                            />
+                        ) : (
+                            <Play
+                                className="ml-0.5 size-4.5 fill-current"
+                                strokeWidth={0}
+                            />
+                        )}
+                    </GlassButton>
+                    <PlayerIconButton
+                        label={`Forward ${SKIP_SECONDS} seconds`}
+                        onClick={() => onSkip(SKIP_SECONDS)}
+                        disabled={seekDisabled}
+                    >
+                        <RotateCw className="size-5" strokeWidth={1.8} />
+                    </PlayerIconButton>
+                </div>
+
+                <div className="flex justify-end">
+                    <VolumeControl
+                        volume={volume}
+                        onVolumeChange={onVolumeChange}
+                        onToggleMute={onToggleMute}
+                    />
+                </div>
+            </div>
         </div>
     );
 }
@@ -226,11 +238,18 @@ function SnippetArea({
             onPointerCancel={clear}
         >
             {children}
+            {ratio !== null && duration > 0 ? (
+                <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 w-px bg-foreground/40"
+                    style={{ left: `${ratio * 100}%` }}
+                />
+            ) : null}
             {snippet && ratio !== null ? (
                 <div
                     data-testid="scrubber-snippet"
                     aria-hidden="true"
-                    className="squircle pointer-events-none absolute bottom-full z-50 mb-3 w-64 rounded-[var(--radius-control)] border border-border bg-popover p-3 text-popover-foreground shadow-md"
+                    className="squircle pointer-events-none absolute bottom-full z-50 mb-3 w-64 rounded-[var(--radius-control)] bg-popover/85 p-3 text-popover-foreground shadow-menu backdrop-blur-2xl backdrop-saturate-150"
                     // Sliding the box by the same ratio keeps it inside the bar.
                     style={{
                         left: `${ratio * 100}%`,
@@ -252,7 +271,7 @@ function formatSpeed(speed: number): string {
     return `${speed}×`;
 }
 
-function NightIconButton({
+function PlayerIconButton({
     label,
     onClick,
     disabled,
@@ -273,7 +292,7 @@ function NightIconButton({
             aria-label={label}
             title={label}
             className={cn(
-                "motion-press flex size-8 shrink-0 items-center justify-center rounded-full text-night-text outline-none hover:text-night-foreground focus-visible:ring-[3px] focus-visible:ring-night-text/40 disabled:opacity-40",
+                "motion-press flex size-9 shrink-0 items-center justify-center rounded-full text-subtle outline-none hover:bg-foreground/8 hover:text-strong focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40",
                 className,
             )}
         >
@@ -282,18 +301,16 @@ function NightIconButton({
     );
 }
 
-/** DotWaveform draws 7 rows on a 6-unit grid, so a column is height / 7 wide. */
-const DOT_ROWS = 7;
-
 /**
- * Seekable dot waveform. Reports itself as a slider; click or drag to
- * seek. Columns follow the measured width so the dots fill the bar.
+ * Seekable waveform. Reports itself as a slider; click or drag to seek.
+ * The bar count follows the measured width.
  */
-function DotScrubber({
+function WaveformScrubber({
     peaks,
     ratio,
     currentTime,
     duration,
+    segments,
     disabled,
     busy,
     onSeekRatio,
@@ -302,23 +319,21 @@ function DotScrubber({
     ratio: number;
     currentTime: number;
     duration: number;
+    segments?: TranscriptSegment[] | null;
     disabled: boolean;
     busy: boolean;
     onSeekRatio: (ratio: number) => void;
 }) {
     const ref = useRef<HTMLDivElement>(null);
-    const [columns, setColumns] = useState(60);
+    const [columns, setColumns] = useState(120);
 
     useEffect(() => {
         const el = ref.current;
         if (!el || typeof ResizeObserver === "undefined") return;
         const observer = new ResizeObserver(([entry]) => {
             const width = entry?.contentRect.width ?? 0;
-            const height = entry?.contentRect.height ?? 0;
-            if (width > 0 && height > 0) {
-                setColumns(
-                    Math.max(12, Math.floor((width * DOT_ROWS) / height)),
-                );
+            if (width > 0) {
+                setColumns(Math.max(24, Math.floor(width / BAR_STEP)));
             }
         });
         observer.observe(el);
@@ -372,16 +387,17 @@ function DotScrubber({
             }}
             onKeyDown={onKeyDown}
             className={cn(
-                "rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-night-text/40",
+                "rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
                 disabled ? "cursor-default" : "cursor-pointer",
             )}
         >
-            <DotWaveform
+            <Waveform
                 peaks={peaks}
                 progress={ratio}
                 columns={columns}
-                tone="night"
-                className="h-7 lg:h-9"
+                spans={segments}
+                duration={duration}
+                className={cn("h-10 lg:h-14", busy && "motion-breathe")}
             />
         </div>
     );
@@ -405,7 +421,7 @@ function VolumeControl({
                     type="button"
                     aria-label="Volume"
                     title="Volume"
-                    className="motion-press flex size-8 shrink-0 items-center justify-center rounded-full text-night-text outline-none hover:text-night-foreground focus-visible:ring-[3px] focus-visible:ring-night-text/40 max-lg:hidden"
+                    className="motion-press flex size-9 shrink-0 items-center justify-center rounded-full text-subtle outline-none hover:bg-foreground/8 hover:text-strong focus-visible:ring-[3px] focus-visible:ring-ring/50 max-lg:hidden"
                 >
                     <Icon className="size-4" strokeWidth={1.8} />
                 </button>

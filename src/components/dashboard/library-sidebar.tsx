@@ -86,12 +86,12 @@ export function LibraryNavItem({
             onClick={onClick}
             aria-current="page"
             className={cn(
-                "squircle flex items-center rounded-[var(--radius-control)] bg-accent text-left outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                "squircle flex items-center rounded-[var(--radius-control)] bg-primary/12 text-left outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
                 s.item,
             )}
         >
             <TextAlignStart
-                className="size-4.5 shrink-0 text-foreground"
+                className="size-4.5 shrink-0 text-tint"
                 aria-hidden="true"
             />
             <span className={cn("flex-1 font-semibold text-strong", s.label)}>
@@ -237,7 +237,7 @@ export function LibrarySidebar({
     return (
         <aside
             className={cn(
-                "w-62 shrink-0 flex-col justify-between border-r border-border bg-surface px-3.5 pt-5.5 pb-4",
+                "w-62 shrink-0 flex-col justify-between border-r border-border bg-surface/70 px-3.5 backdrop-blur-2xl pt-5.5 pb-4",
                 className,
             )}
         >
@@ -246,7 +246,7 @@ export function LibrarySidebar({
                     <LogoWordmark className="h-5 w-auto text-strong" />
                 </div>
 
-                <search className="squircle flex h-9.5 shrink-0 items-center gap-2.5 rounded-[var(--radius-control)] border border-border bg-card pr-2.5 pl-3 focus-within:ring-[3px] focus-within:ring-ring/50">
+                <search className="squircle flex h-9.5 shrink-0 items-center gap-2.5 rounded-full bg-foreground/6 pr-2.5 pl-3 focus-within:ring-[3px] focus-within:ring-ring/50">
                     <Search
                         className="size-4.5 shrink-0 text-foreground"
                         aria-hidden="true"

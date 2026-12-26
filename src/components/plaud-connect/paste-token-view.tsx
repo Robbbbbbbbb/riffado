@@ -247,7 +247,7 @@ export function PasteTokenView({
                     spellCheck={false}
                     autoCorrect="off"
                     autoCapitalize="off"
-                    className="squircle w-full resize-y rounded-[var(--radius-inner)] border border-input bg-field px-3.5 py-3 font-mono text-small break-all text-strong outline-none transition-[border-color,box-shadow] duration-(--duration-press) ease-[ease] placeholder:text-muted-foreground focus:border-strong focus:ring-[3px] focus:ring-strong/10 disabled:opacity-50 aria-invalid:border-terracotta aria-invalid:ring-[3px] aria-invalid:ring-terracotta/16"
+                    className="squircle w-full resize-y rounded-[var(--radius-inner)] border border-input bg-field px-3.5 py-3 font-mono text-small break-all text-strong outline-none transition-[border-color,box-shadow] duration-(--duration-press) ease-[ease] placeholder:text-muted-foreground focus:border-strong focus:ring-[3px] focus:ring-strong/10 disabled:opacity-50 aria-invalid:border-tint aria-invalid:ring-[3px] aria-invalid:ring-tint/16"
                     aria-describedby="plaud-access-token-message"
                     aria-invalid={tokenError ? true : undefined}
                 />

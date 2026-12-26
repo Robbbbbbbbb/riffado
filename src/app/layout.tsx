@@ -1,10 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import {
-    Doto,
-    Funnel_Display,
-    Funnel_Sans,
-    Geist_Mono,
-} from "next/font/google";
 import { AppProgress } from "@/components/app-progress";
 import { ConfirmDialogProvider } from "@/components/confirm-dialog";
 import { OpenAnalytics } from "@/components/open-analytics";
@@ -14,27 +8,6 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { env } from "@/lib/env";
 import "./globals.css";
-
-const funnelSans = Funnel_Sans({
-    variable: "--font-funnel-sans",
-    subsets: ["latin"],
-});
-
-const funnelDisplay = Funnel_Display({
-    variable: "--font-funnel-display",
-    subsets: ["latin"],
-});
-
-const doto = Doto({
-    variable: "--font-doto",
-    subsets: ["latin"],
-    axes: ["ROND"],
-});
-
-const geistMono = Geist_Mono({
-    variable: "--font-geist-mono",
-    subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
     // Resolves relative URLs in `openGraph.images` / `twitter.images`
@@ -80,8 +53,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
     viewportFit: "cover",
     themeColor: [
-        { media: "(prefers-color-scheme: light)", color: "#faf9f5" },
-        { media: "(prefers-color-scheme: dark)", color: "#262624" },
+        { media: "(prefers-color-scheme: light)", color: "#f5f5f7" },
+        { media: "(prefers-color-scheme: dark)", color: "#1c1c1e" },
     ],
 };
 
@@ -91,12 +64,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html
-            lang="en"
-            data-scroll-behavior="smooth"
-            suppressHydrationWarning
-            className={`${funnelSans.variable} ${funnelDisplay.variable} ${doto.variable} ${geistMono.variable}`}
-        >
+        <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
             <body className="font-sans antialiased">
                 <AppProgress>
                     <ThemeProvider

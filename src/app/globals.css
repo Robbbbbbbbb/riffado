@@ -3,92 +3,102 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Riffado Color Scheme - Modern Audiophile Design */
+/* Riffado colour system: Apple neutrals with one purple tint
+   (docs/design/DESIGN.md section 3). */
 :root {
-    --background: oklch(0.9818 0.0054 95.0986);
-    --foreground: oklch(0.3438 0.0269 95.7226);
-    --card: oklch(0.9818 0.0054 95.0986);
-    --card-foreground: oklch(0.1908 0.002 106.5859);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.2671 0.0196 98.939);
-    --primary: oklch(0.6171 0.1375 39.0427);
-    --primary-foreground: oklch(1 0 0);
-    --secondary: oklch(0.9245 0.0138 92.9892);
-    --secondary-foreground: oklch(0.4334 0.0177 98.6048);
-    --muted: oklch(0.9341 0.0153 90.239);
+    --background: #f5f5f7;
+    --foreground: #2c2c2e;
+    --card: #ffffff;
+    --card-foreground: #1d1d1f;
+    --popover: #ffffff;
+    --popover-foreground: #1d1d1f;
+    --primary: #8944ab;
+    --primary-foreground: #ffffff;
+    --secondary: #e8e8ed;
+    --secondary-foreground: #3a3a3c;
+    --muted: #ececf0;
     /* Tertiary text. #66655E keeps 4.5:1 on cream and on the Sand selected
        row, so it can carry 12-13px metadata (DESIGN.md section 3). */
-    --muted-foreground: #66655e;
-    --accent: oklch(0.9245 0.0138 92.9892);
-    --accent-foreground: oklch(0.2671 0.0196 98.939);
-    --destructive: oklch(0.1908 0.002 106.5859);
-    --destructive-foreground: oklch(1 0 0);
-    --border: oklch(0.8847 0.0069 97.3627);
-    --input: oklch(0.7621 0.0156 98.3528);
-    --ring: oklch(0.6171 0.1375 39.0427);
-    --chart-1: oklch(0.5583 0.1276 42.9956);
-    --chart-2: oklch(0.6898 0.1581 290.4107);
-    --chart-3: oklch(0.8816 0.0276 93.128);
-    --chart-4: oklch(0.8822 0.0403 298.1792);
-    --chart-5: oklch(0.5608 0.1348 42.0584);
-    --sidebar: oklch(0.9663 0.008 98.8792);
-    --sidebar-foreground: oklch(0.359 0.0051 106.6524);
-    --sidebar-primary: oklch(0.6171 0.1375 39.0427);
-    --sidebar-primary-foreground: oklch(0.9881 0 0);
-    --sidebar-accent: oklch(0.9245 0.0138 92.9892);
-    --sidebar-accent-foreground: oklch(0.325 0 0);
-    --sidebar-border: oklch(0.9401 0 0);
-    --sidebar-ring: oklch(0.7731 0 0);
+    --muted-foreground: #636366;
+    --accent: #e8e8ed;
+    --accent-foreground: #1d1d1f;
+    --destructive: #d70015;
+    --destructive-foreground: #ffffff;
+    --border: #e0e0e5;
+    --input: #c7c7cc;
+    --ring: #8944ab;
+    --chart-1: #8944ab;
+    --chart-2: #bf5af2;
+    --chart-3: #d1d1d6;
+    --chart-4: #e5ccf2;
+    --chart-5: #5e2a7e;
+    --sidebar: #ececf0;
+    --sidebar-foreground: #3a3a3c;
+    --sidebar-primary: #8944ab;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #dedee3;
+    --sidebar-accent-foreground: #1d1d1f;
+    --sidebar-border: #e0e0e5;
+    --sidebar-ring: #8944ab;
 
     /* Theme-stable surface for marketing chrome (auth split-panel, etc.).
        Locked to the light-mode foreground / background pair so the panel
        stays dark-sepia + cream-text in BOTH light and dark themes -- it
        intentionally does NOT invert. */
-    --auth-brand: oklch(0.3438 0.0269 95.7226);
-    --auth-brand-foreground: oklch(0.9818 0.0054 95.0986);
+    --auth-brand: #1c1c1e;
+    --auth-brand-foreground: #f5f5f7;
 
     /* Redesign palette (docs/design/DESIGN.md section 3). Theme-stable. */
-    --ink: #141413;
-    --night: #262624;
-    --night-deep: #1a1915;
-    --night-raised: #30302e;
-    --night-border: #3e3e38;
-    --night-text: #c3c0b6;
-    --terracotta: #c96442;
-    --terracotta-bright: #d97757;
-    --terracotta-wash: #f3e3da;
-    --status-ready: #11ad32;
-    --status-working: #d9a514;
+    --ink: #1d1d1f;
+    --night: #1c1c1e;
+    --night-deep: #0f0f11;
+    --night-raised: #2c2c2e;
+    --night-border: #3a3a3c;
+    --night-text: #c7c7cc;
+    --tint: #8944ab;
+    --tint-bright: #bf5af2;
+    --tint-wash: #f1e5f8;
+    --status-ready: #1fa843;
+    --status-working: #d99a00;
     /* Strongest text and played dots on night surfaces. */
-    --night-foreground: #faf9f5;
+    --night-foreground: #f5f5f7;
     /* Unplayed dots on night surfaces. */
-    --night-dim: #6b6a63;
+    --night-dim: #636366;
+
+    /* Waveform: unplayed bars, and one colour per speaker. */
+    --wave-rest: rgb(60 60 67 / 0.24);
+    --voice-1: #8944ab;
+    --voice-2: #e8731a;
+    --voice-3: #0f9d8a;
+    --voice-4: #d6336c;
+    --voice-5: #5856d6;
+    --voice-6: #6a8f1f;
 
     /* Redesign text and surface roles (DESIGN.md section 3). Theme-aware:
        the light values match the Paper tokens, .dark remaps them. */
     --surface: var(--sidebar);
     --strong: var(--ink);
-    --subtle: #535146;
+    --subtle: #48484a;
     /* Settings: hairline between stacked rows (Paper --color-secondary). */
     --hairline: var(--secondary);
 
     /* Recording view: the white reading surface and the floating night
        player that sits on it. */
     --reader: #ffffff;
-    --player-surface: var(--night);
+    --player-surface: rgb(255 255 255 / 0.72);
     --player-shadow:
-        0 12px 40px rgb(20 20 19 / 0.22), 0 2px 6px rgb(20 20 19 / 0.12);
+        0 0 0 0.5px rgb(0 0 0 / 0.1), 0 12px 40px rgb(0 0 0 / 0.14), 0 2px 8px
+        rgb(0 0 0 / 0.06);
 
     /* Menus, selects and confirm dialogs (Paper: 01 Foundations > System >
-       Menus & dialogs). Highlight is the Sand used for row hover. */
+       Menus & dialogs). Highlight is the grey used for row hover. */
     --menu-surface: var(--reader);
     --menu-border: var(--secondary);
     --menu-highlight: var(--secondary);
-    --menu-shadow:
-        0 12px 32px rgb(20 20 19 / 0.12), 0 1px 3px rgb(20 20 19 / 0.06);
+    --menu-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 12px 32px rgb(0 0 0 / 0.16);
     --dialog-surface: var(--reader);
     --dialog-shadow:
-        0 24px 64px rgb(20 20 19 / 0.18), 0 2px 6px rgb(20 20 19 / 0.08);
+        0 0 0 0.5px rgb(0 0 0 / 0.08), 0 24px 64px rgb(0 0 0 / 0.22);
     /* Quiet band at the bottom of a dialog (Connect Plaud "Other ways"). */
     --dialog-footer: var(--surface);
     /* Quiet fill for notes and panels inside content ("What gets sent"). */
@@ -127,26 +137,26 @@
 
     /* Corner radii. Values assume continuous (squircle) corners; the
        .squircle utility scales them down where corner-shape is unsupported. */
-    --radius-small: 10px;
+    --radius-small: 9px;
     --radius-inner: 12px;
     --radius-control: 15px;
     --radius-item: 18px;
     --radius-menu: 16px;
-    --radius-card: 30px;
-    --radius-sheet: 56px;
+    --radius-card: 24px;
+    --radius-sheet: 40px;
 
     --font-sans:
-        var(--font-funnel-sans), ui-sans-serif, system-ui, -apple-system,
-        BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-        "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
-        "Segoe UI Symbol", "Noto Color Emoji";
-    --font-display: var(--font-funnel-display), var(--font-sans);
-    --font-dot: var(--font-doto), var(--font-mono);
+        -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI",
+        Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji",
+        "Segoe UI Emoji", "Noto Color Emoji";
+    --font-display:
+        -apple-system, BlinkMacSystemFont, "SF Pro Display", var(--font-sans);
+    --font-dot: ui-rounded, "SF Pro Rounded", var(--font-sans);
     --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
     --font-mono:
-        var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco,
-        Consolas, "Liberation Mono", "Courier New", monospace;
-    --radius: 0.5rem;
+        ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas,
+        "Liberation Mono", monospace;
+    --radius: 0.75rem;
     --shadow-x: 0;
     --shadow-y: 1px;
     --shadow-blur: 3px;
@@ -200,66 +210,73 @@
    dialogs and the player Night-raised #30302E; hairlines #3E3E38. Text:
    strong #FAF9F5, body #C3C0B6, muted #A3A196 (5.1:1 on #30302E). */
 .dark {
-    --background: #262624;
-    --foreground: #c3c0b6;
+    --background: #1c1c1e;
+    --foreground: #d1d1d6;
     /* Raised surface: cards, the search field, banners. */
-    --card: #30302e;
-    --card-foreground: #faf9f5;
-    --popover: #30302e;
-    --popover-foreground: #faf9f5;
-    --primary: #d97757;
-    --primary-foreground: oklch(1 0 0);
+    --card: #2c2c2e;
+    --card-foreground: #f5f5f7;
+    --popover: #2c2c2e;
+    --popover-foreground: #f5f5f7;
+    --primary: #9d4ec4;
+    --primary-foreground: #ffffff;
     /* Sand in light; on dark the hairline tone (avatars, secondary buttons). */
-    --secondary: #3e3e38;
-    --secondary-foreground: #c3c0b6;
+    --secondary: #3a3a3c;
+    --secondary-foreground: #d1d1d6;
     /* Quiet fills: slider and meter tracks, avatars. */
-    --muted: #3e3e38;
-    --muted-foreground: #a3a196;
+    --muted: #3a3a3c;
+    --muted-foreground: #a1a1a6;
     /* Hover and the active nav item: Night-raised. */
-    --accent: #30302e;
-    --accent-foreground: #faf9f5;
+    --accent: #2c2c2e;
+    --accent-foreground: #f5f5f7;
     /* Destructive actions are ink like every other action (DESIGN.md
        section 8); on dark that is the near-white fill. */
-    --destructive: #faf9f5;
-    --destructive-foreground: #141413;
-    --border: #3e3e38;
+    --destructive: #ff453a;
+    --destructive-foreground: #1c1c1e;
+    --border: #3a3a3c;
     /* Field border (System 05 dark field). */
-    --input: #52514a;
-    --ring: #d97757;
-    --chart-1: oklch(0.5583 0.1276 42.9956);
-    --chart-2: oklch(0.6898 0.1581 290.4107);
-    --chart-3: oklch(0.213 0.0078 95.4245);
-    --chart-4: oklch(0.3074 0.0516 289.323);
-    --chart-5: oklch(0.5608 0.1348 42.0584);
-    --sidebar: #1f1e1d;
-    --sidebar-foreground: #c3c0b6;
-    --sidebar-primary: #faf9f5;
-    --sidebar-primary-foreground: #141413;
-    --sidebar-accent: #30302e;
-    --sidebar-accent-foreground: #faf9f5;
-    --sidebar-border: #3e3e38;
-    --sidebar-ring: #d97757;
+    --input: #545458;
+    --ring: #bf5af2;
+    --chart-1: #bf5af2;
+    --chart-2: #da8fff;
+    --chart-3: #3a3a3c;
+    --chart-4: #4a2a5c;
+    --chart-5: #8944ab;
+    --sidebar: #141416;
+    --sidebar-foreground: #d1d1d6;
+    --sidebar-primary: #f5f5f7;
+    --sidebar-primary-foreground: #1d1d1f;
+    --sidebar-accent: #2c2c2e;
+    --sidebar-accent-foreground: #f5f5f7;
+    --sidebar-border: #3a3a3c;
+    --sidebar-ring: #bf5af2;
 
-    --strong: #faf9f5;
-    --subtle: #c3c0b6;
+    --strong: #f5f5f7;
+    --subtle: #d1d1d6;
     --hairline: var(--border);
 
-    /* Status dots brighten on dark; terracotta becomes the bright tint. */
-    --status-ready: #3fcf5c;
-    --status-working: #e8b931;
-    --terracotta: #d97757;
-    --terracotta-wash: #34271f;
+    /* Status dots brighten on dark; tint becomes the bright tint. */
+    --status-ready: #32d74b;
+    --status-working: #ffd60a;
+    --tint: #bf5af2;
+    --tint-bright: #da8fff;
+    --wave-rest: rgb(235 235 245 / 0.24);
+    --voice-1: #bf5af2;
+    --voice-2: #ff9f0a;
+    --voice-3: #40c8b4;
+    --voice-4: #ff375f;
+    --voice-5: #7d7aff;
+    --voice-6: #a8d05a;
+    --tint-wash: #33213d;
 
     --reader: var(--background);
-    --field-surface: #2e2e2b;
-    --row-selected: var(--night-deep);
+    --field-surface: #28282a;
+    --row-selected: #38284a;
 
     /* The player keeps its own raised surface, a 1px hairline (drawn as a
        ring so the light layout doesn't change) and a deeper shadow. */
-    --player-surface: var(--night-raised);
+    --player-surface: rgb(44 44 46 / 0.72);
     --player-shadow:
-        0 0 0 1px var(--night-border), 0 12px 40px rgb(0 0 0 / 0.48), 0 2px 6px
-        rgb(0 0 0 / 0.27);
+        0 0 0 0.5px rgb(255 255 255 / 0.14), 0 12px 40px rgb(0 0 0 / 0.5);
 
     --menu-surface: var(--night-raised);
     --menu-border: var(--night-border);
@@ -267,7 +284,7 @@
     --menu-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
     --dialog-surface: var(--night-raised);
     --dialog-shadow: 0 24px 64px rgb(0 0 0 / 0.4), 0 2px 6px rgb(0 0 0 / 0.2);
-    --dialog-footer: #2a2a28;
+    --dialog-footer: #252527;
     /* A light veil, so a note reads raised on the page (#2F2F2D) and on a
        dialog (#383835) alike. */
     --quiet-surface: rgb(250 249 245 / 0.04);
@@ -346,9 +363,9 @@
     --color-night-text: var(--night-text);
     --color-night-foreground: var(--night-foreground);
     --color-night-dim: var(--night-dim);
-    --color-terracotta: var(--terracotta);
-    --color-terracotta-bright: var(--terracotta-bright);
-    --color-terracotta-wash: var(--terracotta-wash);
+    --color-tint: var(--tint);
+    --color-tint-bright: var(--tint-bright);
+    --color-tint-wash: var(--tint-wash);
     --color-status-ready: var(--status-ready);
     --color-status-working: var(--status-working);
     --color-surface: var(--surface);
@@ -357,9 +374,9 @@
     --color-hairline: var(--hairline);
 
     /* Settings type roles (Paper settings artboards). */
-    --text-page-title: 44px;
-    --text-page-title--line-height: 46px;
-    --text-page-title--letter-spacing: -0.04em;
+    --text-page-title: 34px;
+    --text-page-title--line-height: 40px;
+    --text-page-title--letter-spacing: -0.022em;
     --text-section-title: 22px;
     --text-section-title--line-height: 28px;
     --text-section-title--letter-spacing: -0.02em;
@@ -399,15 +416,15 @@
     --text-pane-title--letter-spacing: -0.03em;
     --text-reading: 17px;
     --text-reading--line-height: 26px;
-    --text-display: 48px;
-    --text-display--line-height: 50px;
-    --text-display--letter-spacing: -0.045em;
-    --text-document-title: 60px;
-    --text-document-title--line-height: 60px;
-    --text-document-title--letter-spacing: -0.045em;
-    --text-document-title-compact: 34px;
-    --text-document-title-compact--line-height: 36px;
-    --text-document-title-compact--letter-spacing: -0.04em;
+    --text-display: 40px;
+    --text-display--line-height: 44px;
+    --text-display--letter-spacing: -0.022em;
+    --text-document-title: 40px;
+    --text-document-title--line-height: 46px;
+    --text-document-title--letter-spacing: -0.022em;
+    --text-document-title-compact: 28px;
+    --text-document-title-compact--line-height: 34px;
+    --text-document-title-compact--letter-spacing: -0.02em;
     --text-lead: 19px;
     --text-lead--line-height: 31px;
     --text-transcript: 17px;
@@ -564,9 +581,8 @@
         }
     }
 
-    /* Doto always renders with round dots to match the logo. */
+    /* Live numbers: SF Pro Rounded with fixed-width digits. */
     .font-dot {
-        font-variation-settings: "ROND" 100;
         font-variant-numeric: tabular-nums;
     }
 
@@ -1361,14 +1377,14 @@
    unlayered stylesheet to <head>, and layered rules would always lose to
    it. Surface, text and ring come from the --toast-* tokens; status
    badges are filled with the status colour and carry a contrasting
-   glyph (ink on green and yellow, white on terracotta). */
+   glyph (ink on green and yellow, white on tint). */
 .tst-viewport {
     --tst-bg: var(--toast-surface);
     --tst-fg: var(--toast-text);
     --tst-ring: var(--toast-ring);
     --tst-shadow: 0 0 0 1px var(--tst-ring), var(--toast-shadow);
     --tst-success: var(--status-ready);
-    --tst-error: var(--terracotta);
+    --tst-error: var(--destructive);
     --tst-warning: var(--status-working);
     --tst-info: var(--toast-text);
     font-family: var(--font-sans);
@@ -1397,4 +1413,11 @@
 
 .tst[data-type="info"] .tst-svg path:not(:first-child) {
     stroke: var(--tst-bg);
+}
+
+/* The glass kit hard-codes a blue focus ring; the app's tint is purple.
+   Unlayered, so it wins over the kit's utility class. */
+[data-glass-host]:focus-visible,
+[data-glass-host] :focus-visible {
+    --tw-ring-color: var(--tint);
 }
