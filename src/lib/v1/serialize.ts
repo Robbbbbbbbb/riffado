@@ -8,6 +8,7 @@ import {
     userSettings,
 } from "@/db/schema";
 import { decryptJsonField, decryptText } from "@/lib/encryption/fields";
+import { resolvePrimaryTranscript } from "@/lib/transcription/primary-transcript";
 
 type RecordingRow = typeof recordings.$inferSelect;
 type DeviceRow = typeof plaudDevices.$inferSelect;
@@ -178,22 +179,7 @@ export function serializeRecording(
     };
 }
 
-/**
- * Choose the primary transcript for singular contexts (the `transcript` field,
- * summary input, the v1 transcript endpoint). Prefers the user's configured
- * source, then their own 'riffado' transcript, then whatever exists.
- */
-export function resolvePrimaryTranscript(
-    transcripts: TranscriptionRow[],
-    preferredSource: string,
-): TranscriptionRow | null {
-    if (transcripts.length === 0) return null;
-    return (
-        transcripts.find((t) => t.source === preferredSource) ??
-        transcripts.find((t) => t.source === "riffado") ??
-        transcripts[0]
-    );
-}
+export { resolvePrimaryTranscript };
 
 export function serializeRecordingDetail(
     recording: RecordingRow,

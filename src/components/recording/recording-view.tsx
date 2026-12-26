@@ -29,11 +29,15 @@ import type {
     TranscriptionProviderState,
 } from "@/components/recording/types";
 import { RecordingTitle } from "@/components/recordings/recording-title";
+import { useConfirmDiscardEdits } from "@/hooks/use-confirm-discard-edits";
 import type { SummaryPrompts } from "@/hooks/use-summary-prompts";
 import { useTranscriptSegments } from "@/hooks/use-transcript-segments";
 import { useTranscriptionSummary } from "@/hooks/use-transcription-summary";
+import { getApiErrorMessage } from "@/lib/api-errors";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { Recording } from "@/types/recording";
+import type { SpeakerEdit } from "@/types/transcription";
 
 type Tab = "overview" | "transcript";
 
@@ -58,8 +62,8 @@ interface RecordingViewProps {
     /** All transcripts for the recording, primary first. */
     transcripts: RecordingTranscript[];
     isTranscribing: boolean;
-    onTranscribe: () => void;
-    /** Refresh after a browser-side transcription is saved. */
+    onTranscribe: (numSpeakers?: number) => void;
+    /** Refresh after a browser-side transcription or an edit is saved. */
     onTranscribeComplete: () => void;
     onRenamed?: (filename: string) => void;
     /** Deletes the recording; throw to keep the confirm dialog open. */
@@ -124,10 +128,56 @@ export function RecordingView({
     const active =
         transcripts.find((t) => t.source === activeSource) ?? transcripts[0];
     const hasTranscript = Boolean(active?.text);
+    // The player and timed words follow the transcript being read; an
+    // imported one has no timings, so fall back to the user's.
+    const timed =
+        (active?.source !== "plaud" ? active : undefined) ??
+        transcripts.find((t) => t.source === "mixed") ??
+        transcripts.find((t) => t.source === "riffado");
     const segments = useTranscriptSegments(
         recording.id,
-        transcripts.find((t) => t.source === "riffado")?.text,
+        timed?.text,
+        timed?.source === "mixed" ? "mixed" : "riffado",
     );
+
+    const confirmDiscardEdits = useConfirmDiscardEdits();
+    const unlessEditsKept = async (run: () => unknown) => {
+        if (
+            transcripts.some((t) => t.source === "mixed") &&
+            !(await confirmDiscardEdits())
+        ) {
+            return;
+        }
+        setActiveSource(undefined);
+        await run();
+    };
+    const startTranscription = (numSpeakers?: number) =>
+        void unlessEditsKept(() => onTranscribe(numSpeakers));
+    const startBrowserTranscription = () =>
+        void unlessEditsKept(() => browser.start(recording.id));
+
+    const editSpeakers = async (edit: SpeakerEdit) => {
+        try {
+            const response = await fetch(
+                `/api/recordings/${recording.id}/transcription/speakers`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(edit),
+                },
+            );
+            if (response.ok) {
+                setActiveSource(undefined);
+                onTranscribeComplete();
+            } else {
+                toast.error(
+                    await getApiErrorMessage(response, "Could not save"),
+                );
+            }
+        } catch {
+            toast.error("Could not save");
+        }
+    };
 
     const {
         summaryData,
@@ -198,8 +248,8 @@ export function RecordingView({
         browserPhase,
         browserBusy: browser.isRunning,
         providerState: transcriptionProviderState,
-        onTranscribe,
-        onTranscribeInBrowser: () => void browser.start(recording.id),
+        onTranscribe: startTranscription,
+        onTranscribeInBrowser: startBrowserTranscription,
     };
 
     const playerRef = useRef<RecordingPlayerHandle>(null);
@@ -279,11 +329,11 @@ export function RecordingView({
                     onRename: () => setRenaming(true),
                     onTranscribe: () => {
                         setTab("transcript");
-                        onTranscribe();
+                        startTranscription();
                     },
                     onTranscribeInBrowser: () => {
                         setTab("transcript");
-                        void browser.start(recording.id);
+                        startBrowserTranscription();
                     },
                     onSummarize: (preset) => {
                         setTab("overview");
@@ -365,9 +415,12 @@ export function RecordingView({
                                     onSelectSource={setActiveSource}
                                     onPlayFrom={playFrom}
                                     segments={
-                                        active?.source === "riffado"
-                                            ? segments
-                                            : null
+                                        active?.source === "plaud"
+                                            ? null
+                                            : segments
+                                    }
+                                    onEditSpeakers={(edit) =>
+                                        void editSpeakers(edit)
                                     }
                                     {...transcribe}
                                 />

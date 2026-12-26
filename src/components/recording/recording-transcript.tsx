@@ -12,6 +12,10 @@ import {
     languageName,
     transcriptSourceLabel,
 } from "@/components/recording/format";
+import {
+    SpeakerMenu,
+    SpeakerPanel,
+} from "@/components/recording/speaker-controls";
 import type {
     RecordingTranscript,
     TranscriptionProviderState,
@@ -22,10 +26,11 @@ import { StatusLine } from "@/components/ui/status-dot";
 import { formatStamp } from "@/lib/format-duration";
 import {
     groupTurns,
+    listSpeakers,
     type SpeakerTurn,
 } from "@/lib/transcription/segments-view";
 import { cn } from "@/lib/utils";
-import type { TranscriptSegment } from "@/types/transcription";
+import type { SpeakerEdit, TranscriptSegment } from "@/types/transcription";
 
 /** One block of transcript: optional timestamp, optional speaker label, text. */
 export interface TranscriptBlock {
@@ -102,7 +107,7 @@ export interface TranscribeOptions {
     browserPhase: BrowserTranscriptionPhase;
     browserBusy: boolean;
     providerState: TranscriptionProviderState;
-    onTranscribe: () => void;
+    onTranscribe: (numSpeakers?: number) => void;
     onTranscribeInBrowser: () => void;
 }
 
@@ -137,7 +142,11 @@ export function TranscribePrompt({
             <p className="text-transcript text-subtle">{message}</p>
             <div className="flex flex-wrap gap-2">
                 {hasProvider ? (
-                    <Button variant="ink" size="compact" onClick={onTranscribe}>
+                    <Button
+                        variant="ink"
+                        size="compact"
+                        onClick={() => onTranscribe()}
+                    >
                         Transcribe
                     </Button>
                 ) : null}
@@ -172,6 +181,8 @@ interface Props extends TranscribeOptions {
     segments?: TranscriptSegment[] | null;
     /** Seeks the player to `seconds` and plays from there. */
     onPlayFrom?: (seconds: number) => void;
+    /** Saves a rename or reassignment; speaker controls need it. */
+    onEditSpeakers?: (edit: SpeakerEdit) => void;
 }
 
 /** Transcript tab: readable blocks with timestamps, or the way to get one. */
@@ -181,6 +192,7 @@ export function RecordingTranscriptTab({
     onSelectSource,
     segments,
     onPlayFrom,
+    onEditSpeakers,
     ...transcribe
 }: Props) {
     if (
@@ -197,9 +209,21 @@ export function RecordingTranscriptTab({
     const blocks = turns ? turns.map(turnBlock) : parseTranscript(active.text);
     const hasTimes = blocks.some((b) => b.time !== null);
     const words = blocks.reduce((sum, b) => sum + countWords(b.text), 0);
+    // Once an edited copy exists, the original is read-only.
+    const editable =
+        turns &&
+        onEditSpeakers &&
+        (active.source === "mixed" ||
+            !transcripts.some((t) => t.source === "mixed"))
+            ? onEditSpeakers
+            : null;
+    const speakers = segments ? listSpeakers(segments) : [];
     const facts = [
         active.language ? languageName(active.language) : null,
         `${words.toLocaleString("en")} ${words === 1 ? "word" : "words"}`,
+        speakers.length > 0
+            ? `${speakers.length} ${speakers.length === 1 ? "speaker" : "speakers"}`
+            : null,
     ].filter((f): f is string => f !== null);
 
     return (
@@ -213,6 +237,16 @@ export function RecordingTranscriptTab({
                         value: t.source,
                         label: transcriptSourceLabel(t.source),
                     }))}
+                />
+            ) : null}
+
+            {editable ? (
+                <SpeakerPanel
+                    speakers={speakers}
+                    onRename={(speaker, name) =>
+                        editable({ action: "rename", speaker, name })
+                    }
+                    onRetranscribe={transcribe.onTranscribe}
                 />
             ) : null}
 
@@ -245,7 +279,23 @@ export function RecordingTranscriptTab({
                             </div>
                         ) : null}
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
-                            {block.speaker ? (
+                            {block.speaker && editable && turns ? (
+                                <SpeakerMenu
+                                    speaker={block.speaker}
+                                    speakers={speakers}
+                                    onReassign={(name) =>
+                                        editable({
+                                            action: "reassign",
+                                            start: segments?.indexOf(
+                                                turns[i].segments[0],
+                                            ) as number,
+                                            count: turns[i].segments.length,
+                                            speaker: turns[i].speaker,
+                                            name,
+                                        })
+                                    }
+                                />
+                            ) : block.speaker ? (
                                 <span className="pt-1.5 text-small font-semibold text-strong">
                                     {block.speaker}
                                 </span>

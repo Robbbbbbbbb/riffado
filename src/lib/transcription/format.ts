@@ -43,8 +43,10 @@ export function buildTranscriptionParams(args: {
     model: string;
     responseFormat: ResponseFormat;
     language?: string;
+    /** WhisperX-style hint; OpenAI's own models don't accept it. */
+    numSpeakers?: number;
 }): TranscriptionCreateParamsNonStreaming {
-    const { file, model, responseFormat, language } = args;
+    const { file, model, responseFormat, language, numSpeakers } = args;
     return {
         file,
         model,
@@ -53,5 +55,8 @@ export function buildTranscriptionParams(args: {
             ? { chunking_strategy: "auto" as const }
             : {}),
         ...(language ? { language } : {}),
+        ...(numSpeakers && !model.includes("gpt-")
+            ? { num_speakers: numSpeakers }
+            : {}),
     };
 }

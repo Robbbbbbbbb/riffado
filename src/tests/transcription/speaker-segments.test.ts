@@ -121,6 +121,7 @@ describe("speaker segments from a diarizing server", () => {
 describe("storing speaker segments", () => {
     const set = vi.fn(() => ({ where: vi.fn() }));
     const values = vi.fn();
+    const remove = vi.fn();
 
     function mockRows(...rows: unknown[][]) {
         transaction.mockImplementation(async (run) => {
@@ -135,6 +136,7 @@ describe("storing speaker segments", () => {
                 select: () => query,
                 update: () => ({ set }),
                 insert: () => ({ values }),
+                delete: () => ({ where: remove }),
             });
         });
     }
@@ -174,5 +176,7 @@ describe("storing speaker segments", () => {
         expect(set).toHaveBeenCalledWith(
             expect.objectContaining({ segments: null }),
         );
+        // A new original also discards the edited copy.
+        expect(remove).toHaveBeenCalledTimes(1);
     });
 });

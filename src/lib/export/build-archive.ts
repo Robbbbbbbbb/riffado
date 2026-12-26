@@ -4,6 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { aiEnhancements, recordings, transcriptions } from "@/db/schema";
 import { decryptJsonField, decryptText } from "@/lib/encryption/fields";
+import { splitTranscripts } from "@/lib/export/split-transcripts";
 import type { StorageProvider } from "@/lib/storage/types";
 import type { TranscriptSegment } from "@/types/transcription";
 
@@ -25,6 +26,8 @@ interface ManifestRecording {
     audio: { included: boolean; path: string | null; reason?: string };
     transcript: { included: boolean; path: string | null };
     segments: { included: boolean; path: string | null };
+    editedTranscript: { included: boolean; path: string | null };
+    editedSegments: { included: boolean; path: string | null };
     summary: { included: boolean; path: string | null };
 }
 
@@ -88,16 +91,7 @@ export async function buildAndUploadExportArchive(input: {
                   .from(transcriptions)
                   .where(eq(transcriptions.userId, userId))
             : [];
-    const transcriptionMap = new Map(
-        userTranscriptions.map((t) => [t.recordingId, decryptText(t.text)]),
-    );
-
-    const segmentsMap = new Map(
-        userTranscriptions.flatMap((t) => {
-            const segments = decryptJsonField<TranscriptSegment[]>(t.segments);
-            return segments ? [[t.recordingId, segments] as const] : [];
-        }),
-    );
+    const { originals, edits } = splitTranscripts(userTranscriptions);
 
     const userEnhancements =
         recordingIds.length > 0
@@ -217,6 +211,8 @@ export async function buildAndUploadExportArchive(input: {
             audio: { included: false, path: null },
             transcript: { included: false, path: null },
             segments: { included: false, path: null },
+            editedTranscript: { included: false, path: null },
+            editedSegments: { included: false, path: null },
             summary: { included: false, path: null },
         };
 
@@ -298,23 +294,35 @@ export async function buildAndUploadExportArchive(input: {
             };
         }
 
-        const transcriptText = transcriptionMap.get(recording.id);
-        if (transcriptText) {
-            const transcriptPath = `${folder}/transcript.txt`;
-            archive.append(Buffer.from(transcriptText, "utf-8"), {
-                name: transcriptPath,
-            });
-            entry.transcript = { included: true, path: transcriptPath };
-        }
+        for (const [row, stem, textKey, segmentsKey] of [
+            [originals.get(recording.id), "", "transcript", "segments"],
+            [
+                edits.get(recording.id),
+                "edited-",
+                "editedTranscript",
+                "editedSegments",
+            ],
+        ] as const) {
+            const transcriptText = row && decryptText(row.text);
+            if (transcriptText) {
+                const transcriptPath = `${folder}/${stem}transcript.txt`;
+                archive.append(Buffer.from(transcriptText, "utf-8"), {
+                    name: transcriptPath,
+                });
+                entry[textKey] = { included: true, path: transcriptPath };
+            }
 
-        const segments = segmentsMap.get(recording.id);
-        if (segments) {
-            const segmentsPath = `${folder}/segments.json`;
-            archive.append(
-                Buffer.from(JSON.stringify(segments, null, 2), "utf-8"),
-                { name: segmentsPath },
+            const segments = decryptJsonField<TranscriptSegment[]>(
+                row?.segments,
             );
-            entry.segments = { included: true, path: segmentsPath };
+            if (segments) {
+                const segmentsPath = `${folder}/${stem}segments.json`;
+                archive.append(
+                    Buffer.from(JSON.stringify(segments, null, 2), "utf-8"),
+                    { name: segmentsPath },
+                );
+                entry[segmentsKey] = { included: true, path: segmentsPath };
+            }
         }
 
         const enhancement = enhancementMap.get(recording.id);

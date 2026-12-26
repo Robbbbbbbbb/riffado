@@ -135,6 +135,18 @@ export async function upsertTranscription(
                             eq(transcriptions.userId, userId),
                         ),
                     );
+                if (source === "riffado") {
+                    // Speaker edits describe the text just replaced.
+                    await tx
+                        .delete(transcriptions)
+                        .where(
+                            and(
+                                eq(transcriptions.recordingId, recordingId),
+                                eq(transcriptions.userId, userId),
+                                eq(transcriptions.source, "mixed"),
+                            ),
+                        );
+                }
             } else {
                 await tx.insert(transcriptions).values({
                     recordingId,

@@ -2,18 +2,20 @@ import { useEffect, useState } from "react";
 import type { TranscriptSegment } from "@/types/transcription";
 
 /**
- * Speaker segments for the user's own transcript of a recording, or null
- * while loading and when there are none. `text` is that transcript's text:
- * a new one (re-transcribe) reloads, and no transcript means no request.
+ * Speaker segments for one of a recording's transcripts (the user's own or
+ * the edited copy), or null when there are none. A new `text` (re-transcribe,
+ * speaker edit) reloads, keeping the old segments meanwhile; no text means no
+ * request.
  */
 export function useTranscriptSegments(
     recordingId: string,
     text: string | undefined,
+    source: "riffado" | "mixed" = "riffado",
 ): TranscriptSegment[] | null {
     const [loaded, setLoaded] = useState<{
         recordingId: string;
-        text: string;
-        segments: TranscriptSegment[];
+        source: string;
+        segments: TranscriptSegment[] | null;
     } | null>(null);
 
     useEffect(() => {
@@ -21,23 +23,30 @@ export function useTranscriptSegments(
         const controller = new AbortController();
         const load = async () => {
             const response = await fetch(
-                `/api/recordings/${recordingId}/transcription/segments`,
+                `/api/recordings/${recordingId}/transcription/segments?source=${source}`,
                 { signal: controller.signal },
             );
             if (!response.ok) return;
             const { segments } = (await response.json()) as {
                 segments?: TranscriptSegment[] | null;
             };
-            if (Array.isArray(segments) && segments.length > 0) {
-                setLoaded({ recordingId, text, segments });
-            }
+            setLoaded({
+                recordingId,
+                source,
+                segments:
+                    Array.isArray(segments) && segments.length > 0
+                        ? segments
+                        : null,
+            });
         };
         // Without segments the plain transcript still shows.
         load().catch(() => undefined);
         return () => controller.abort();
-    }, [recordingId, text]);
+    }, [recordingId, source, text]);
 
-    return loaded?.recordingId === recordingId && loaded.text === text
+    return text &&
+        loaded?.recordingId === recordingId &&
+        loaded.source === source
         ? loaded.segments
         : null;
 }

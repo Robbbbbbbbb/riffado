@@ -29,3 +29,16 @@ export type TranscriptionModel =
     | "whisper-tiny"
     | "whisper-base"
     | "whisper-small";
+
+/** A change to who said what. `name` is the new speaker label. */
+export type SpeakerEdit =
+    | { action: "rename"; speaker: string; name: string }
+    | {
+          action: "reassign";
+          /** Index of the first segment to move. */
+          start: number;
+          count: number;
+          /** The label those segments have now. */
+          speaker: string;
+          name: string;
+      };

@@ -23,6 +23,8 @@ export interface TranscriptionData {
     source?: string;
     provider?: string;
     transcriptionType?: string;
+    /** The recording's other transcripts. */
+    alternates?: RecordingTranscript[];
 }
 
 interface Props {
@@ -32,7 +34,7 @@ interface Props {
     deviceName: string | null;
     isCurrentTranscribing: boolean;
     visibleRecordings: Recording[];
-    onTranscribe: () => void;
+    onTranscribe: (numSpeakers?: number) => void;
     /** Called after a browser-side transcription completes (refresh data). */
     onTranscribeComplete?: () => void;
     onSelectRecording: (r: Recording) => void;
@@ -110,6 +112,7 @@ export function WorkstationDetailPane({
                           transcriptionType:
                               currentTranscription.transcriptionType,
                       },
+                      ...(currentTranscription.alternates ?? []),
                   ]
                 : [],
         [currentTranscription],

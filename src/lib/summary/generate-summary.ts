@@ -20,6 +20,7 @@ import { decryptJsonField, decryptText } from "@/lib/encryption/fields";
 import { AppError, ErrorCode } from "@/lib/errors";
 import { captureServerEvent } from "@/lib/posthog-server";
 import { upsertEnhancement } from "@/lib/transcription/persist";
+import { resolvePrimaryTranscript } from "@/lib/transcription/primary-transcript";
 
 export interface GenerateSummaryOptions {
     /**
@@ -91,10 +92,7 @@ export async function generateSummaryForRecording(
         );
     }
 
-    // NOTE: when both a Plaud-imported and the user's own transcript coexist,
-    // this currently summarizes whichever the DB returns first. Selecting the
-    // user's *active* transcript is handled in the Phase 5 UI work (#204).
-    const [transcription] = await db
+    const transcriptRows = await db
         .select()
         .from(transcriptions)
         .where(
@@ -103,9 +101,10 @@ export async function generateSummaryForRecording(
                 eq(transcriptions.userId, userId),
             ),
         )
-        .limit(1);
+        // At most one row per source: riffado, plaud and mixed.
+        .limit(3);
 
-    if (!transcription) {
+    if (transcriptRows.length === 0) {
         throw new AppError(
             ErrorCode.INVALID_INPUT,
             "No transcription available. Transcribe the recording first.",
@@ -118,6 +117,12 @@ export async function generateSummaryForRecording(
         .from(userSettings)
         .where(eq(userSettings.userId, userId))
         .limit(1);
+
+    const transcription =
+        resolvePrimaryTranscript(
+            transcriptRows,
+            userSettingsRow?.preferredTranscriptSource ?? "plaud",
+        ) ?? transcriptRows[0];
 
     let promptConfig: SummaryPromptConfiguration =
         getDefaultSummaryPromptConfig();

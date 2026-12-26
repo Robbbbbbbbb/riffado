@@ -153,6 +153,7 @@ export async function storeBrowserTranscription(
                     and(
                         eq(transcriptions.recordingId, recordingId),
                         eq(transcriptions.userId, userId),
+                        eq(transcriptions.source, "riffado"),
                     ),
                 )
                 .limit(1);
@@ -173,6 +174,16 @@ export async function storeBrowserTranscription(
                         and(
                             eq(transcriptions.id, existing.id),
                             eq(transcriptions.userId, userId),
+                        ),
+                    );
+                // Speaker edits describe the text just replaced.
+                await tx
+                    .delete(transcriptions)
+                    .where(
+                        and(
+                            eq(transcriptions.recordingId, recordingId),
+                            eq(transcriptions.userId, userId),
+                            eq(transcriptions.source, "mixed"),
                         ),
                     );
             } else {
@@ -232,6 +243,8 @@ export interface TranscribeOptions {
      * idempotent.
      */
     force?: boolean;
+    /** Speaker count for this run, overriding the user's setting. */
+    numSpeakers?: number;
     /** What triggered this call. Drives the `recording_transcribed` event's `trigger` property. */
     trigger?: "manual" | "sync";
 }
@@ -383,7 +396,8 @@ async function transcribeRecordingInner(
             settings?.defaultTranscriptionLanguage || undefined;
         const quality = settings?.transcriptionQuality || "balanced";
         const diarize = settings?.speakerDiarization ?? true;
-        const numSpeakers = settings?.diarizationSpeakerCount ?? undefined;
+        const numSpeakers =
+            opts.numSpeakers ?? settings?.diarizationSpeakerCount ?? undefined;
         const autoGenerateTitle = settings?.autoGenerateTitle ?? true;
         const syncTitleToPlaud = settings?.syncTitleToPlaud ?? false;
         const autoSummarize = settings?.autoSummarize ?? false;
@@ -562,6 +576,7 @@ async function transcribeRecordingInner(
                                 durationMs: recording.duration,
                                 filename: decryptedFilename,
                                 language: defaultLanguage,
+                                numSpeakers,
                                 timeoutMs: env.WHISPER_REQUEST_TIMEOUT_MS,
                             });
                             transcriptionText = parsed.text;

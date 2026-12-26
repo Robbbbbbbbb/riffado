@@ -48,12 +48,16 @@ export function useTranscribeQueue({ onTranscribeComplete }: Options) {
      *     having to first change the selection.
      */
     const transcribeById = useCallback(
-        async (id: string) => {
+        async (id: string, numSpeakers?: number) => {
             markAction(id, "transcribing");
             try {
                 const response = await fetch(
                     `/api/recordings/${id}/transcribe`,
-                    { method: "POST" },
+                    {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ numSpeakers }),
+                    },
                 );
                 if (response.ok) {
                     toast.success("Transcription complete");

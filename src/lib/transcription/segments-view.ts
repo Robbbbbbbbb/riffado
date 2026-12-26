@@ -1,3 +1,4 @@
+import { formatStamp } from "@/lib/format-duration";
 import type { TranscriptSegment } from "@/types/transcription";
 
 /** How far from any speech a time may be and still get a snippet. */
@@ -28,6 +29,21 @@ export function groupTurns(segments: TranscriptSegment[]): SpeakerTurn[] {
         }
     }
     return turns;
+}
+
+/** The stored transcript text for these segments. */
+export function formatSegments(segments: TranscriptSegment[]): string {
+    return groupTurns(segments)
+        .map((turn) => {
+            const text = turn.segments.map((s) => s.text).join(" ");
+            return `[${formatStamp(turn.start)}] ${turn.speaker}\n${text}`;
+        })
+        .join("\n\n");
+}
+
+/** Distinct speaker labels, in order of first appearance. */
+export function listSpeakers(segments: TranscriptSegment[]): string[] {
+    return [...new Set(segments.map((segment) => segment.speaker))];
 }
 
 /**

@@ -1,11 +1,11 @@
 import type { OpenAI } from "openai";
 import type { TranscriptionDiarized } from "openai/resources/audio/transcriptions";
-import { formatStamp } from "@/lib/format-duration";
 import {
     transcodeToMp3,
     transcodeToMp3Segments,
 } from "@/lib/transcription/ffmpeg";
 import { buildTranscriptionParams } from "@/lib/transcription/format";
+import { formatSegments } from "@/lib/transcription/segments-view";
 import type { TranscriptSegment, TranscriptWord } from "@/types/transcription";
 
 // OpenAI currently rejects diarization chunks over 1,400 seconds. Leave a
@@ -19,6 +19,7 @@ interface DiarizedTranscriptionOptions {
     durationMs: number;
     filename: string;
     language?: string;
+    numSpeakers?: number;
     timeoutMs: number;
 }
 
@@ -42,6 +43,7 @@ export async function transcribeOpenAIDiarized(
         durationMs,
         filename,
         language,
+        numSpeakers,
         timeoutMs,
     } = options;
     const durationSeconds = durationMs / 1000;
@@ -49,7 +51,6 @@ export async function transcribeOpenAIDiarized(
         ? Math.max(1, Math.ceil(durationSeconds / MAX_CHUNK_SECONDS))
         : 1;
     const chunkDuration = durationSeconds / chunkCount;
-    const formattedTurns: string[] = [];
     const segments: TranscriptSegment[] = [];
 
     const transcribeChunk = async (
@@ -64,6 +65,7 @@ export async function transcribeOpenAIDiarized(
                 model,
                 responseFormat: "diarized_json",
                 language,
+                numSpeakers,
             }),
             { timeout: timeoutMs },
         );
@@ -74,8 +76,7 @@ export async function transcribeOpenAIDiarized(
             count,
             index * chunkDuration,
         );
-        formattedTurns.push(...formatted.turns);
-        segments.push(...formatted.segments);
+        segments.push(...formatted);
     };
 
     if (chunkCount === 1) {
@@ -90,7 +91,7 @@ export async function transcribeOpenAIDiarized(
     }
 
     return {
-        text: formattedTurns.join("\n\n"),
+        text: formatSegments(segments),
         segments,
         detectedLanguage: null,
     };
@@ -117,11 +118,10 @@ function formatDiarizedResponse(
     partIndex: number,
     partCount: number,
     timeOffsetSeconds: number,
-): { turns: string[]; segments: TranscriptSegment[] } {
+): TranscriptSegment[] {
     const speakerNumbers = new Map<string, number>();
     const partLabel = partCount > 1 ? ` · Part ${partIndex + 1}` : "";
     const segments: TranscriptSegment[] = [];
-    const turns: TranscriptSegment[] = [];
 
     for (const segment of response.segments ?? []) {
         let speakerNumber = speakerNumbers.get(segment.speaker);
@@ -141,22 +141,9 @@ function formatDiarizedResponse(
             text,
             ...(words.length > 0 ? { words } : {}),
         });
-
-        const previous = turns.at(-1);
-        if (previous?.speaker === speaker) {
-            previous.text = `${previous.text} ${text}`;
-        } else {
-            turns.push({ speaker, start, end, text });
-        }
     }
 
-    return {
-        turns: turns.map(
-            (turn) =>
-                `[${formatStamp(turn.start)}] ${turn.speaker}\n${turn.text}`,
-        ),
-        segments,
-    };
+    return segments;
 }
 
 /**

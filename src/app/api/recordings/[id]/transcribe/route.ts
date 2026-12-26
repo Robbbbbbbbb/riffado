@@ -20,6 +20,7 @@ type IdContext = { params: Promise<{ id: string }> };
  *   - `providerId`: use a specific configured provider instead of the
  *     user's default transcription provider. Looked up user-scoped.
  *   - `model`: override the provider's default model for this call.
+ *   - `numSpeakers`: 1 to 32, for providers that accept a speaker count.
  */
 export const POST = apiHandler<IdContext>(async (request, context) => {
     const session = await requireApiSession(request);
@@ -33,6 +34,24 @@ export const POST = apiHandler<IdContext>(async (request, context) => {
         typeof body.providerId === "string" ? body.providerId : undefined;
     const model = typeof body.model === "string" ? body.model : undefined;
 
+    const { numSpeakers } = body;
+    if (
+        numSpeakers !== undefined &&
+        !(
+            typeof numSpeakers === "number" &&
+            Number.isInteger(numSpeakers) &&
+            numSpeakers >= 1 &&
+            numSpeakers <= 32
+        )
+    ) {
+        throw new AppError(
+            ErrorCode.INVALID_INPUT,
+            "Number of speakers must be a whole number from 1 to 32",
+            400,
+            { field: "numSpeakers" },
+        );
+    }
+
     // `force: true` so a manual "Re-transcribe" click always re-hits the
     // provider and overwrites the existing transcript. Without this the
     // worker's idempotent short-circuit would silently no-op the click
@@ -40,6 +59,7 @@ export const POST = apiHandler<IdContext>(async (request, context) => {
     const result = await transcribeRecording(session.user.id, id, {
         providerId,
         model,
+        numSpeakers,
         force: true,
         trigger: "manual",
     });

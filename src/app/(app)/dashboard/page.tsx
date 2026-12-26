@@ -14,6 +14,7 @@ import { decryptText } from "@/lib/encryption/fields";
 import { env } from "@/lib/env";
 import { isAdminEmail } from "@/lib/hosted/admin/guard";
 import { initialSettingsFromRow } from "@/lib/settings/initial-settings";
+import { resolvePrimaryTranscript } from "@/lib/v1/serialize";
 import { serializeRecording } from "@/types/recording";
 
 export default async function DashboardPage() {
@@ -116,17 +117,29 @@ export default async function DashboardPage() {
         ),
     );
 
+    // One entry per recording: the primary transcript, with the others
+    // (original, imported) alongside for the source switcher.
     const transcriptionMap = new Map(
-        userTranscriptions.map((t) => [
-            t.recordingId,
-            {
-                text: decryptText(t.text),
-                language: t.language || undefined,
-                source: t.source,
-                provider: t.provider,
-                transcriptionType: t.transcriptionType,
+        Array.from(
+            Map.groupBy(userTranscriptions, (t) => t.recordingId),
+            ([recordingId, rows]) => {
+                const primary = resolvePrimaryTranscript(
+                    rows,
+                    settingsRow?.preferredTranscriptSource ?? "plaud",
+                );
+                const [first, ...alternates] = [
+                    ...(primary ? [primary] : []),
+                    ...rows.filter((row) => row !== primary),
+                ].map((t) => ({
+                    source: t.source,
+                    text: decryptText(t.text),
+                    language: t.language || undefined,
+                    provider: t.provider,
+                    transcriptionType: t.transcriptionType,
+                }));
+                return [recordingId, { ...first, alternates }] as const;
             },
-        ]),
+        ),
     );
 
     // One source of truth for InitialSettings + their defaults lives in

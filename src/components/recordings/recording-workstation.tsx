@@ -70,27 +70,37 @@ export function RecordingWorkstation({
         [refresh],
     );
 
-    const handleTranscribe = useCallback(async () => {
-        setIsTranscribing(true);
-        try {
-            const response = await fetch(
-                `/api/recordings/${recording.id}/transcribe`,
-                { method: "POST" },
-            );
-            if (response.ok) {
-                toast.success("Transcription complete");
-                refresh();
-            } else {
-                toast.error(
-                    await getApiErrorMessage(response, "Transcription failed"),
+    const handleTranscribe = useCallback(
+        async (numSpeakers?: number) => {
+            setIsTranscribing(true);
+            try {
+                const response = await fetch(
+                    `/api/recordings/${recording.id}/transcribe`,
+                    {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ numSpeakers }),
+                    },
                 );
+                if (response.ok) {
+                    toast.success("Transcription complete");
+                    refresh();
+                } else {
+                    toast.error(
+                        await getApiErrorMessage(
+                            response,
+                            "Transcription failed",
+                        ),
+                    );
+                }
+            } catch {
+                toast.error("Failed to transcribe recording");
+            } finally {
+                setIsTranscribing(false);
             }
-        } catch {
-            toast.error("Failed to transcribe recording");
-        } finally {
-            setIsTranscribing(false);
-        }
-    }, [recording.id, refresh]);
+        },
+        [recording.id, refresh],
+    );
 
     const handleDelete = useCallback(async () => {
         const response = await fetch(`/api/recordings/${recording.id}`, {

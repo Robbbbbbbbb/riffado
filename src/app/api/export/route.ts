@@ -10,6 +10,7 @@ import {
 import { requireApiSession } from "@/lib/auth-server";
 import { decryptJsonField, decryptText } from "@/lib/encryption/fields";
 import { AppError, apiHandler, ErrorCode } from "@/lib/errors";
+import { splitTranscripts } from "@/lib/export/split-transcripts";
 import { captureServerEvent } from "@/lib/posthog-server";
 import type { TranscriptSegment } from "@/types/transcription";
 
@@ -79,19 +80,17 @@ export const GET = apiHandler(async (request: Request) => {
         ]),
     );
 
+    const { originals, edits } = splitTranscripts(userTranscriptions);
+    const readTranscript = (t: (typeof userTranscriptions)[number]) => ({
+        ...t,
+        text: decryptText(t.text),
+        segments: decryptJsonField<TranscriptSegment[]>(t.segments) ?? null,
+    });
     const transcriptionMap = new Map(
-        userTranscriptions.map((t) => [
-            t.recordingId,
-            { ...t, text: decryptText(t.text) },
-        ]),
+        Array.from(originals, ([id, t]) => [id, readTranscript(t)]),
     );
-    // Only the user's own transcript can carry segments, so they are keyed
-    // separately from the one-transcript-per-recording map above.
-    const segmentsMap = new Map(
-        userTranscriptions.flatMap((t) => {
-            const segments = decryptJsonField<TranscriptSegment[]>(t.segments);
-            return segments ? [[t.recordingId, segments] as const] : [];
-        }),
+    const editedMap = new Map(
+        Array.from(edits, ([id, t]) => [id, readTranscript(t)]),
     );
     const decryptedRecordings = userRecordings.map((r) => ({
         ...r,
@@ -116,7 +115,13 @@ export const GET = apiHandler(async (request: Request) => {
                         filesize: recording.filesize,
                         transcription:
                             transcriptionMap.get(recording.id)?.text || null,
-                        segments: segmentsMap.get(recording.id) ?? null,
+                        segments:
+                            transcriptionMap.get(recording.id)?.segments ??
+                            null,
+                        editedTranscription:
+                            editedMap.get(recording.id)?.text ?? null,
+                        editedSegments:
+                            editedMap.get(recording.id)?.segments ?? null,
                         summary: enhancement
                             ? {
                                   summary: enhancement.summary,

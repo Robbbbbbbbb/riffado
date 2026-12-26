@@ -557,6 +557,9 @@ describe("Transcription", () => {
                     }),
                 insert: txInsert,
                 update: txUpdate,
+                delete: vi
+                    .fn()
+                    .mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
             };
             (db.transaction as Mock).mockImplementation(
                 async (

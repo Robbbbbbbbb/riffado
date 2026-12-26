@@ -40,6 +40,7 @@ import {
     TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useAutoSync } from "@/hooks/use-auto-sync";
+import { useConfirmDiscardEdits } from "@/hooks/use-confirm-discard-edits";
 import { useListKeyboardNav } from "@/hooks/use-list-keyboard-nav";
 import { useProviderList } from "@/hooks/use-provider-list";
 import { useSummaryPrompts } from "@/hooks/use-summary-prompts";
@@ -521,10 +522,29 @@ export function Workstation({
         inFlightActions.get(currentRecording.id) === "transcribing";
     const isProcessing = anyTranscribing || isUploading;
 
-    const handleTranscribe = useCallback(async () => {
-        if (!currentRecording) return;
-        await transcribeById(currentRecording.id);
-    }, [currentRecording, transcribeById]);
+    const handleTranscribe = useCallback(
+        async (numSpeakers?: number) => {
+            if (!currentRecording) return;
+            await transcribeById(currentRecording.id, numSpeakers);
+        },
+        [currentRecording, transcribeById],
+    );
+
+    // Row menus can re-transcribe a recording that has speaker edits; the
+    // reader asks for itself.
+    const confirmDiscardEdits = useConfirmDiscardEdits();
+    const unlessEditsKept = useCallback(
+        async (id: string, run: () => unknown) => {
+            if (
+                transcriptions.get(id)?.source === "mixed" &&
+                !(await confirmDiscardEdits())
+            ) {
+                return;
+            }
+            await run();
+        },
+        [transcriptions, confirmDiscardEdits],
+    );
 
     // One browser transcription runner and one summary-style list, shared
     // by the reader and every row menu.
@@ -565,12 +585,17 @@ export function Workstation({
 
     const rowActions = useMemo<RecordingRowActions>(
         () => ({
-            browser: browserTranscription,
+            browser: {
+                ...browserTranscription,
+                start: (id) =>
+                    unlessEditsKept(id, () => browserTranscription.start(id)),
+            },
             summaryPrompts,
             summarizingIds,
             serverTranscription,
             onRename: (r) => openAndRequest(r, "rename"),
-            onTranscribe: (r) => void transcribeById(r.id),
+            onTranscribe: (r) =>
+                void unlessEditsKept(r.id, () => transcribeById(r.id)),
             onSummarize: (r, promptId) =>
                 openAndRequest(r, "summarize", promptId),
             onDeleteSummary: (r) => openAndRequest(r, "delete-summary"),
@@ -582,6 +607,7 @@ export function Workstation({
             serverTranscription,
             openAndRequest,
             transcribeById,
+            unlessEditsKept,
         ],
     );
 
