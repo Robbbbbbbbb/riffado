@@ -1,13 +1,13 @@
 "use client";
 
 import { memo, useId } from "react";
+import { voiceColor } from "@/lib/transcription/segments-view";
 import { cn } from "@/lib/utils";
 
 /** Horizontal space one bar takes, bar plus gap, in viewBox units. */
 export const BAR_STEP = 5;
 const BAR_WIDTH = 3;
 const HEIGHT = 56;
-const VOICES = 6;
 
 /** A run of time spoken by one voice. */
 export interface VoiceSpan {
@@ -59,7 +59,7 @@ function voiceFills(
         while (index < spans.length - 1 && spans[index].end < time) index++;
         const span = spans[index];
         if (time < span.start || time > span.end) return null;
-        return `var(--voice-${(speakers.indexOf(span.speaker) % VOICES) + 1})`;
+        return voiceColor(span.speaker, speakers);
     });
 }
 

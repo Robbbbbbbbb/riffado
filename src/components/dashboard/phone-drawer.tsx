@@ -229,6 +229,8 @@ interface PhoneDrawerProps {
     onSearch?: () => void;
     /** Clears search and filters so the full library shows. */
     onShowLibrary: () => void;
+    /** Opens Ask here; without it the entry links to the Library. */
+    onAsk?: () => void;
     onOpenSettings: () => void;
     /** Called on touch or focus of Settings so its data can load before the tap. */
     onSettingsIntent: () => void;
@@ -257,6 +259,7 @@ export function PhoneDrawer({
     plaudNeedsReconnect,
     onSearch,
     onShowLibrary,
+    onAsk,
     onOpenSettings,
     onSettingsIntent,
     onOpenShortcuts,
@@ -355,7 +358,14 @@ export function PhoneDrawer({
                                         close();
                                     }}
                                 />
-                                <AskNavItem variant="drawer" />
+                                <AskNavItem
+                                    variant="drawer"
+                                    onClick={
+                                        onAsk
+                                            ? () => closeThen(onAsk)
+                                            : undefined
+                                    }
+                                />
                             </nav>
 
                             <RecordersSection

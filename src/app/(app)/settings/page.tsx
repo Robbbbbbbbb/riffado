@@ -1,8 +1,10 @@
 import { asc, eq } from "drizzle-orm";
+import { AppShell } from "@/components/dashboard/app-shell";
 import { SettingsPageContent } from "@/components/settings/settings-page-content";
 import { db } from "@/db";
 import { plaudConnections, plaudDevices } from "@/db/schema";
 import { listUserProviders } from "@/lib/ai/list-providers";
+import { loadShellProps } from "@/lib/app-shell";
 import { emailVerificationRequired } from "@/lib/auth";
 import { requireAuth } from "@/lib/auth-server";
 import { env } from "@/lib/env";
@@ -10,7 +12,8 @@ import { env } from "@/lib/env";
 export default async function SettingsPage() {
     const session = await requireAuth();
 
-    const [providers, devices, [connection]] = await Promise.all([
+    const [shell, providers, devices, [connection]] = await Promise.all([
+        loadShellProps(session),
         listUserProviders(session.user.id),
         db
             .select({
@@ -29,14 +32,16 @@ export default async function SettingsPage() {
     ]);
 
     return (
-        <SettingsPageContent
-            initialProviders={providers}
-            isHosted={env.IS_HOSTED}
-            devices={devices}
-            plaudLastSyncAt={connection?.lastSync?.toISOString() ?? null}
-            hasPlaudConnection={connection !== undefined}
-            account={{ name: session.user.name, email: session.user.email }}
-            canChangeEmail={emailVerificationRequired}
-        />
+        <AppShell {...shell}>
+            <SettingsPageContent
+                initialProviders={providers}
+                isHosted={env.IS_HOSTED}
+                devices={devices}
+                plaudLastSyncAt={connection?.lastSync?.toISOString() ?? null}
+                hasPlaudConnection={connection !== undefined}
+                account={{ name: session.user.name, email: session.user.email }}
+                canChangeEmail={emailVerificationRequired}
+            />
+        </AppShell>
     );
 }

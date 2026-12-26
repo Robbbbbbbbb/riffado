@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, useRef } from "react";
 import {
     type BrowserTranscriptionPhase,
     browserPhaseLabel,
@@ -25,6 +25,7 @@ import type {
     RecordingTranscript,
     TranscriptionProviderState,
 } from "@/components/recording/types";
+import { WordMoveMenu } from "@/components/recording/word-move-menu";
 import { Button, touchTargetClass } from "@/components/ui/button";
 import { FilterGroup } from "@/components/ui/filter-group";
 import { StatusLine } from "@/components/ui/status-dot";
@@ -37,6 +38,7 @@ import {
     groupTurns,
     listSpeakers,
     type SpeakerTurn,
+    voiceColor,
 } from "@/lib/transcription/segments-view";
 import { cn } from "@/lib/utils";
 import type { TranscriptEdit, TranscriptSegment } from "@/types/transcription";
@@ -168,6 +170,7 @@ export function RecordingTranscriptTab({
     check,
     ...transcribe
 }: Props) {
+    const list = useRef<HTMLOListElement>(null);
     if (
         transcribe.isTranscribing ||
         transcribe.browserPhase !== "idle" ||
@@ -249,8 +252,31 @@ export function RecordingTranscriptTab({
                 <TranscriptCheckPanel {...check} disabled={!editable} />
             ) : null}
 
+            {editable && turns ? (
+                <WordMoveMenu
+                    container={list}
+                    speakers={speakers}
+                    onMove={editable}
+                />
+            ) : null}
+
             {/* biome-ignore lint/a11y/useKeyWithClickEvents: a pointer shortcut; keyboard users play each block from its timestamp button */}
             <ol
+                ref={list}
+                onContextMenu={(event) => {
+                    // Right-clicking a word selects it, which offers the move.
+                    const word = (event.target as Element).closest(
+                        "[data-segment]",
+                    );
+                    const selection = window.getSelection();
+                    if (!word || !editable || !selection) return;
+                    event.preventDefault();
+                    if (selection.containsNode(word, true)) return;
+                    const range = document.createRange();
+                    range.selectNodeContents(word);
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                }}
                 className="flex flex-col gap-4 lg:gap-5"
                 onClick={(event) => {
                     const word = (event.target as Element).closest(
@@ -301,7 +327,19 @@ export function RecordingTranscriptTab({
                                             }
                                         />
                                     ) : block.speaker ? (
-                                        <span className="pt-1.5 text-small font-semibold text-strong">
+                                        <span
+                                            className="pt-1.5 text-small font-semibold text-strong"
+                                            style={
+                                                speakers.length > 1
+                                                    ? {
+                                                          color: voiceColor(
+                                                              block.speaker,
+                                                              speakers,
+                                                          ),
+                                                      }
+                                                    : undefined
+                                            }
+                                        >
                                             {block.speaker}
                                         </span>
                                     ) : null}
@@ -344,7 +382,10 @@ export function RecordingTranscriptTab({
                                         }}
                                     >
                                         {turns && onPlayFrom ? (
-                                            <TimedWords turn={turns[i]} />
+                                            <TimedWords
+                                                turn={turns[i]}
+                                                first={start}
+                                            />
                                         ) : (
                                             block.text
                                         )}
@@ -383,14 +424,20 @@ function turnBlock(turn: SpeakerTurn): TranscriptBlock {
 }
 
 /**
- * A turn's words, each carrying its start time. Plain spans rather than
- * buttons: a long meeting has tens of thousands of words.
+ * A turn's words, each carrying its start time and place. Plain spans
+ * rather than buttons: a long meeting has tens of thousands of words.
+ * `first` is the index of the turn's first segment.
  */
-function TimedWords({ turn }: { turn: SpeakerTurn }) {
-    const pieces = turn.segments.flatMap((segment) =>
-        segment.words?.length
+function TimedWords({ turn, first }: { turn: SpeakerTurn; first: number }) {
+    const pieces = turn.segments.flatMap((segment, offset) =>
+        (segment.words?.length
             ? segment.words.map(({ word, start }) => ({ text: word, start }))
-            : [{ text: segment.text, start: segment.start }],
+            : [{ text: segment.text, start: segment.start }]
+        ).map((piece, word) => ({
+            ...piece,
+            segment: first + offset,
+            word,
+        })),
     );
     return pieces.map((piece, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: words are never reordered within a render of the transcript
@@ -398,6 +445,9 @@ function TimedWords({ turn }: { turn: SpeakerTurn }) {
             {i > 0 ? " " : null}
             <span
                 data-start={piece.start}
+                data-segment={piece.segment}
+                data-word={piece.word}
+                data-speaker={turn.speaker}
                 className="cursor-pointer rounded-sm hover:bg-accent hover:text-strong"
             >
                 {piece.text}

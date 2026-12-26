@@ -141,16 +141,50 @@ export function BlockEditor({ recordingId, block, onSaved, onClose }: Props) {
         callbacks.current.onClose(session.current.changed);
     };
 
+    // Escape or a click anywhere else ends the edit. An emptied block
+    // keeps what was last saved.
+    const wrapper = useRef<HTMLDivElement>(null);
+    const leave = useRef(done);
+    leave.current = async () => {
+        if (draftRef.current.trim()) return done();
+        closed.current = true;
+        callbacks.current.onClose(session.current.changed);
+    };
+    useEffect(() => {
+        // A selection dragged out of the box ends outside it; that's not
+        // a click elsewhere.
+        let startedInside = false;
+        const inside = (target: EventTarget | null) =>
+            wrapper.current?.contains(target as Node) ?? false;
+        const down = (event: PointerEvent) => {
+            startedInside = inside(event.target);
+        };
+        const click = (event: MouseEvent) => {
+            if (!startedInside && !inside(event.target)) void leave.current();
+            startedInside = false;
+        };
+        const key = (event: KeyboardEvent) => {
+            if (event.key === "Escape" && !event.isComposing) {
+                void leave.current();
+            }
+        };
+        document.addEventListener("pointerdown", down, true);
+        document.addEventListener("click", click, true);
+        document.addEventListener("keydown", key);
+        return () => {
+            document.removeEventListener("pointerdown", down, true);
+            document.removeEventListener("click", click, true);
+            document.removeEventListener("keydown", key);
+        };
+    }, []);
+
     return (
-        <div className="flex flex-col gap-2">
+        <div ref={wrapper} className="flex flex-col gap-2">
             <textarea
                 ref={textarea}
                 aria-label={`Text said by ${block.speaker}`}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                    if (e.key === "Escape") void done();
-                }}
                 className="squircle field-sizing-content min-h-20 w-full resize-y rounded-[var(--radius-control)] border border-border bg-card p-3 text-transcript text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
             />
             <div className="flex items-center gap-3">

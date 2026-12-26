@@ -123,7 +123,7 @@ export function RecordingWorkstation({
     }, [recording.id, refresh, push]);
 
     return (
-        <div className="flex h-dvh flex-col">
+        <div className="flex h-dvh flex-col lg:h-full">
             <RecordingView
                 recording={displayRecording}
                 startAt={startAt}

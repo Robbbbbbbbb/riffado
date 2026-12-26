@@ -22,7 +22,11 @@ import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { Slider } from "@/components/ui/slider";
 import { BAR_STEP, Waveform } from "@/components/ui/waveform";
 import { formatTimeLike } from "@/lib/format-duration";
-import { snippetAt } from "@/lib/transcription/segments-view";
+import {
+    listSpeakers,
+    snippetAt,
+    voiceColor,
+} from "@/lib/transcription/segments-view";
 import { cn } from "@/lib/utils";
 import type { TranscriptSegment } from "@/types/transcription";
 
@@ -256,7 +260,19 @@ function SnippetArea({
                         transform: `translateX(-${ratio * 100}%)`,
                     }}
                 >
-                    <p className="text-xs font-semibold tabular-nums text-strong">
+                    <p
+                        className="text-xs font-semibold tabular-nums text-strong"
+                        style={
+                            segments && listSpeakers(segments).length > 1
+                                ? {
+                                      color: voiceColor(
+                                          snippet.speaker,
+                                          listSpeakers(segments),
+                                      ),
+                                  }
+                                : undefined
+                        }
+                    >
                         {snippet.speaker} ·{" "}
                         {formatTimeLike(ratio * duration, duration)}
                     </p>

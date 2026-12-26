@@ -2,6 +2,8 @@
 
 import {
     MessageCircle,
+    PanelLeftClose,
+    PanelLeftOpen,
     Search,
     Settings,
     TextAlignStart,
@@ -19,6 +21,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useSidebarCollapsed } from "@/hooks/use-sidebar-collapsed";
 import { cn } from "@/lib/utils";
 import type { RecorderDevice } from "@/types/device";
 
@@ -42,6 +45,8 @@ interface LibrarySidebarProps {
     /** Called on hover or focus of a Settings entry so its data can load before the click. */
     onSettingsIntent: () => void;
     onOpenShortcuts: () => void;
+    /** Opens Ask here; without it the entry links to the Library. */
+    onAsk?: () => void;
     className?: string;
 }
 
@@ -111,17 +116,23 @@ export function LibraryNavItem({
     );
 }
 
+const ASK_HREF = "/dashboard?ask=1";
+
 /** The way into the chat over all recordings. */
-export function AskNavItem({ variant }: { variant: LibraryNavVariant }) {
+export function AskNavItem({
+    variant,
+    onClick,
+}: {
+    variant: LibraryNavVariant;
+    onClick?: () => void;
+}) {
     const s = navStyles[variant];
-    return (
-        <Link
-            href="/ask"
-            className={cn(
-                "squircle flex items-center rounded-[var(--radius-control)] outline-none select-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                s.item,
-            )}
-        >
+    const className = cn(
+        "squircle flex items-center rounded-[var(--radius-control)] text-left outline-none select-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        s.item,
+    );
+    const content = (
+        <>
             <MessageCircle
                 className="size-4.5 shrink-0 text-foreground"
                 aria-hidden="true"
@@ -129,6 +140,15 @@ export function AskNavItem({ variant }: { variant: LibraryNavVariant }) {
             <span className={cn("flex-1 font-medium text-strong", s.label)}>
                 Ask
             </span>
+        </>
+    );
+    return onClick ? (
+        <button type="button" onClick={onClick} className={className}>
+            {content}
+        </button>
+    ) : (
+        <Link href={ASK_HREF} className={className}>
+            {content}
         </Link>
     );
 }
@@ -232,8 +252,75 @@ export function LibrarySidebar({
     onOpenSettings,
     onSettingsIntent,
     onOpenShortcuts,
+    onAsk,
     className,
 }: LibrarySidebarProps) {
+    const [collapsed, setCollapsed] = useSidebarCollapsed();
+
+    if (collapsed) {
+        const icon = "text-foreground";
+        return (
+            <aside
+                className={cn(
+                    "w-14 shrink-0 flex-col items-center gap-2 border-r border-border bg-surface/70 pt-4 pb-4 backdrop-blur-2xl",
+                    className,
+                )}
+            >
+                <Button
+                    variant="ghost"
+                    size="icon-compact"
+                    className={icon}
+                    aria-label="Expand sidebar"
+                    onClick={() => setCollapsed(false)}
+                >
+                    <PanelLeftOpen className="size-4.5" />
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="icon-compact"
+                    className={icon}
+                    aria-label="Library"
+                    onClick={onShowLibrary}
+                >
+                    <TextAlignStart className="size-4.5" />
+                </Button>
+                {onAsk ? (
+                    <Button
+                        variant="ghost"
+                        size="icon-compact"
+                        className={icon}
+                        aria-label="Ask"
+                        onClick={onAsk}
+                    >
+                        <MessageCircle className="size-4.5" />
+                    </Button>
+                ) : (
+                    <Button
+                        variant="ghost"
+                        size="icon-compact"
+                        className={icon}
+                        asChild
+                    >
+                        <Link href={ASK_HREF} aria-label="Ask">
+                            <MessageCircle className="size-4.5" />
+                        </Link>
+                    </Button>
+                )}
+                <Button
+                    variant="ghost"
+                    size="icon-compact"
+                    className={cn(icon, "mt-auto")}
+                    aria-label="Settings"
+                    onClick={onOpenSettings}
+                    onPointerEnter={onSettingsIntent}
+                    onFocus={onSettingsIntent}
+                >
+                    <Settings className="size-4.5" />
+                </Button>
+            </aside>
+        );
+    }
+
     return (
         <aside
             className={cn(
@@ -242,8 +329,17 @@ export function LibrarySidebar({
             )}
         >
             <div className="flex min-h-0 flex-col gap-5.5">
-                <div className="flex h-7 items-center px-2">
+                <div className="flex h-7 items-center justify-between pl-2">
                     <LogoWordmark className="h-5 w-auto text-strong" />
+                    <Button
+                        variant="ghost"
+                        size="icon-compact"
+                        className="text-muted-foreground"
+                        aria-label="Collapse sidebar"
+                        onClick={() => setCollapsed(true)}
+                    >
+                        <PanelLeftClose className="size-4.5" />
+                    </Button>
                 </div>
 
                 <search className="squircle flex h-9.5 shrink-0 items-center gap-2.5 rounded-full bg-foreground/6 pr-2.5 pl-3 focus-within:ring-[3px] focus-within:ring-ring/50">
@@ -294,7 +390,7 @@ export function LibrarySidebar({
                         onClick={onShowLibrary}
                         variant="sidebar"
                     />
-                    <AskNavItem variant="sidebar" />
+                    <AskNavItem variant="sidebar" onClick={onAsk} />
                 </nav>
 
                 <RecordersSection

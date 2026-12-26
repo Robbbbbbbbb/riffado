@@ -16,12 +16,14 @@ These need a transcription server that returns speaker labels, such as WhisperX,
 - Click any word to play the recording from it.
 - Hover or drag on the waveform to see who is speaking there and what they say.
 - Rename a speaker, or move a block of text to another speaker.
+- Select words (or right-click one) to move just those to another speaker, from a toolbar that appears over the selection.
+- With two or more speakers, their names use the same colours as the waveform.
 - If the speaker count is wrong, transcribe again with the number you give. OpenAI models ignore it.
 - Only `gpt-*` models are still split into 20-minute parts. Other servers get the whole recording, so speaker numbers stay consistent.
 
 ## Editing transcripts
 
-- Edit a block in place with its Edit button or a double-click. Changes save on their own.
+- Edit a block in place with its Edit button or a double-click. Changes save on their own. Escape or a click elsewhere ends editing; an emptied block keeps its last saved text.
 - Edits and speaker names are kept in a separate copy. The original is never changed, and **Revert to original** removes the copy.
 - Unchanged words keep their timings, so click-to-play still works after editing.
 - The edited copy is what the library, summaries, exports and the v1 API use first.
@@ -33,11 +35,12 @@ The **Check transcript** button asks your text AI model to find words given to t
 
 ## Ask
 
-A chat about your recordings, from **Ask** in the sidebar or **Ask about this recording** on a recording.
+A chat about your recordings, in a panel beside the transcript. Open it from **Ask** in the sidebar or **Ask about this recording**, and switch between this recording and all of them. On narrow screens the panel covers the transcript. It replaces the separate Ask page; `/ask` links open the panel.
 
 - Uses your own text AI provider, which receives the question and the passages it needs.
 - Answers cite their sources. A citation opens the recording at that moment.
 - Read-only: it can draft text, but cannot send or change anything.
+- The chat is kept for the browser tab; **New chat** clears it.
 - Limited to 120 questions an hour.
 
 ## Agent access (MCP)
@@ -58,6 +61,7 @@ Both export formats include speaker segments, and include the edited transcript 
 - Apple-style neutrals with a purple accent, in light and dark, using system fonts.
 - Liquid Glass tabs, filter controls and play button (WebGL2, with a plain fallback).
 - Translucent sidebar, menus, dialogs and player.
+- The sidebar is on the Library, recording and Settings pages on desktop, and folds to a narrow rail. Expand it for your recorders and account menu.
 - A new waveform of rounded bars, coloured by speaker when there are two or more, with a glowing playhead.
 - A floating two-row player, and a gradient waveform on the sign-in pages.
 

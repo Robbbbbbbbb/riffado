@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { notFound } from "next/navigation";
+import { AppShell } from "@/components/dashboard/app-shell";
 import { RecordingWorkstation } from "@/components/recordings/recording-workstation";
 import { db } from "@/db";
 import {
@@ -9,6 +10,7 @@ import {
     transcriptions,
     userSettings,
 } from "@/db/schema";
+import { loadShellProps } from "@/lib/app-shell";
 import { requireAuth } from "@/lib/auth-server";
 import { decryptText } from "@/lib/encryption/fields";
 import { env } from "@/lib/env";
@@ -131,24 +133,30 @@ export default async function RecordingDetailPage({
         ? (recording.waveformPeaks as number[])
         : null;
 
+    const shell = await loadShellProps(session);
+
     return (
-        <RecordingWorkstation
-            startAt={startAt >= 0 ? startAt : undefined}
-            recording={{
-                ...recording,
-                filename: decryptText(recording.filename),
-                startTime: recording.startTime.toISOString(),
-                waveformPeaks,
-                hasTranscript: transcriptOptions.length > 0,
-                hasSummary: summaryRow !== undefined,
-            }}
-            deviceName={deviceRow ? deviceRow.name || deviceRow.model : null}
-            isHosted={env.IS_HOSTED}
-            initialPlaybackSpeed={settingsRow?.defaultPlaybackSpeed ?? 1.0}
-            initialVolume={settingsRow?.defaultVolume ?? 75}
-            initialAutoPlayNext={settingsRow?.autoPlayNext ?? false}
-            scrubberStyle={scrubberStyle}
-            transcripts={transcriptOptions}
-        />
+        <AppShell {...shell}>
+            <RecordingWorkstation
+                startAt={startAt >= 0 ? startAt : undefined}
+                recording={{
+                    ...recording,
+                    filename: decryptText(recording.filename),
+                    startTime: recording.startTime.toISOString(),
+                    waveformPeaks,
+                    hasTranscript: transcriptOptions.length > 0,
+                    hasSummary: summaryRow !== undefined,
+                }}
+                deviceName={
+                    deviceRow ? deviceRow.name || deviceRow.model : null
+                }
+                isHosted={env.IS_HOSTED}
+                initialPlaybackSpeed={settingsRow?.defaultPlaybackSpeed ?? 1.0}
+                initialVolume={settingsRow?.defaultVolume ?? 75}
+                initialAutoPlayNext={settingsRow?.autoPlayNext ?? false}
+                scrubberStyle={scrubberStyle}
+                transcripts={transcriptOptions}
+            />
+        </AppShell>
     );
 }

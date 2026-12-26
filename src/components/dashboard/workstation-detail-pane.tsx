@@ -60,6 +60,9 @@ interface Props {
     /** Called after a summary is generated or deleted. */
     onSummaryChange: () => void;
     onSummarizingChange: (ids: ReadonlySet<string>) => void;
+    ask: React.ComponentProps<typeof RecordingView>["ask"];
+    /** A cited moment to start the current recording at. */
+    startAt?: number;
 }
 
 /**
@@ -95,6 +98,8 @@ export function WorkstationDetailPane({
     request,
     onSummaryChange,
     onSummarizingChange,
+    ask,
+    startAt,
 }: Props) {
     useEffect(() => {
         onRequestProviders();
@@ -140,6 +145,8 @@ export function WorkstationDetailPane({
                         "max-lg:motion-reduce:translate-x-0",
                     )}
                     recording={currentRecording}
+                    ask={ask}
+                    startAt={startAt}
                     deviceName={deviceName}
                     transcripts={transcripts}
                     isTranscribing={isCurrentTranscribing}

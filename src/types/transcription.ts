@@ -30,6 +30,12 @@ export type TranscriptionModel =
     | "whisper-base"
     | "whisper-small";
 
+/** A word's place: its segment, and its index in that segment's words. */
+export interface WordPosition {
+    segment: number;
+    word: number;
+}
+
 /** A change to the edited transcript. `name` is the new speaker label. */
 export type TranscriptEdit =
     | { action: "rename"; speaker: string; name: string }
@@ -41,6 +47,15 @@ export type TranscriptEdit =
           /** The label those segments have now. */
           speaker: string;
           name: string;
+      }
+    | {
+          action: "move";
+          /** First and last word to move, by segment and word index. */
+          from: WordPosition;
+          to: WordPosition;
+          name: string;
+          /** The selected words as last seen, so stale edits are refused. */
+          expected: string;
       }
     | {
           action: "text";

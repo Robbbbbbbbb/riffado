@@ -11,6 +11,7 @@ import {
     useState,
     useSyncExternalStore,
 } from "react";
+import type { AskScope } from "@/components/ask/ask-panel";
 import { CommandPalette } from "@/components/dashboard/command-palette";
 import { LibrarySidebar } from "@/components/dashboard/library-sidebar";
 import { PlaudReconnectBanner } from "@/components/dashboard/plaud-reconnect-banner";
@@ -64,6 +65,7 @@ import type { InitialSettings } from "@/lib/settings/initial-settings";
 import { SYNC_CONFIG } from "@/lib/sync-config";
 import { chimeNewRecordings, setToastSound, toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import type { AskSource } from "@/types/ask";
 import type { RecorderDevice } from "@/types/device";
 import type { Recording } from "@/types/recording";
 
@@ -230,7 +232,15 @@ export function Workstation({
     const [filenameOverrides, setFilenameOverrides] = useState<
         Map<string, string>
     >(() => new Map());
-    const [query, setQuery] = useState("");
+    const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
+    const [askScope, setAskScope] = useState<AskScope | null>(() =>
+        searchParams.get("ask") === "1" ? "library" : null,
+    );
+    // A citation of another recording waits for it to open.
+    const [cited, setCited] = useState<{
+        id: string;
+        seconds: number | null;
+    } | null>(null);
     const [filter, setFilter] = useState<LibraryFilter>("all");
     const sidebarSearchRef = useRef<HTMLInputElement>(null);
     const deviceNames = useMemo(
@@ -297,12 +307,45 @@ export function Workstation({
 
     const selectRecording = useCallback((recording: Recording) => {
         lastPickAt.current = performance.now();
+        setCited(null);
         setCurrentRecording(recording);
         const fromPhoneList =
             !window.matchMedia(DESKTOP_QUERY).matches &&
             openRecordingParam() === null;
         writeOpenRecording(recording.id, fromPhoneList ? "push" : "replace");
     }, []);
+
+    // Ask sits beside a recording, so on phones one has to be open.
+    const showAsk = useCallback(() => {
+        setAskScope("library");
+        if (currentRecording && !window.matchMedia(DESKTOP_QUERY).matches) {
+            writeOpenRecording(
+                currentRecording.id,
+                openRecordingParam() === null ? "push" : "replace",
+            );
+        }
+    }, [currentRecording]);
+
+    // Arriving from another page's Ask entry.
+    const askedOnArrival = useRef(searchParams.get("ask") === "1");
+    useEffect(() => {
+        if (!askedOnArrival.current) return;
+        askedOnArrival.current = false;
+        const url = new URL(window.location.href);
+        url.searchParams.delete("ask");
+        window.history.replaceState(window.history.state, "", url);
+        showAsk();
+    }, [showAsk]);
+
+    const openSource = useCallback(
+        ({ recordingId, seconds }: AskSource) => {
+            const found = visibleRecordings.find((r) => r.id === recordingId);
+            if (!found) return;
+            selectRecording(found);
+            setCited({ id: recordingId, seconds });
+        },
+        [visibleRecordings, selectRecording],
+    );
 
     const backToList = useCallback(() => {
         if (window.history.state?.[LIST_BELOW] === true) back();
@@ -671,8 +714,12 @@ export function Workstation({
         onNext: () => listRef.current?.next(),
         onPrev: () => listRef.current?.prev(),
         onFocusSearch: () => {
-            if (window.matchMedia(DESKTOP_QUERY).matches) {
-                sidebarSearchRef.current?.focus();
+            // A collapsed sidebar has no search box; use the list's.
+            if (
+                window.matchMedia(DESKTOP_QUERY).matches &&
+                sidebarSearchRef.current
+            ) {
+                sidebarSearchRef.current.focus();
             } else {
                 listRef.current?.focusSearch();
             }
@@ -705,6 +752,7 @@ export function Workstation({
             <div className="bg-background lg:flex lg:h-dvh">
                 <LibrarySidebar
                     className="hidden lg:flex"
+                    onAsk={showAsk}
                     recordingCount={visibleRecordings.length}
                     devices={devices}
                     plaudNeedsReconnect={showReconnect}
@@ -750,6 +798,7 @@ export function Workstation({
                                 setQuery("");
                                 setFilter("all");
                             },
+                            onAsk: showAsk,
                             onOpenSettings: openSettings,
                             onSettingsIntent: prefetchSettings,
                             onOpenShortcuts: () => setShortcutsOpen(true),
@@ -879,6 +928,16 @@ export function Workstation({
                             </div>
 
                             <WorkstationDetailPane
+                                ask={{
+                                    scope: askScope,
+                                    onScopeChange: setAskScope,
+                                    onOpenSource: openSource,
+                                }}
+                                startAt={
+                                    cited?.id === selectedRecording?.id
+                                        ? (cited?.seconds ?? undefined)
+                                        : undefined
+                                }
                                 currentRecording={selectedRecording}
                                 currentTranscription={currentTranscription}
                                 deviceName={

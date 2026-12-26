@@ -10,6 +10,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { voiceColor } from "@/lib/transcription/segments-view";
 
 interface PanelProps {
     speakers: string[];
@@ -34,10 +35,22 @@ export function SpeakerPanel({
     return (
         <section aria-label="Speakers" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
-                <span className="text-small text-muted-foreground">
-                    {speakers.length}{" "}
-                    {speakers.length === 1 ? "speaker" : "speakers"}
-                </span>
+                <div className="mr-1 flex flex-col items-start">
+                    <span className="text-small text-muted-foreground">
+                        {speakers.length}{" "}
+                        {speakers.length === 1 ? "speaker" : "speakers"}
+                    </span>
+                    {count === null ? (
+                        <Button
+                            variant="link"
+                            size="compact"
+                            className="h-auto px-0 text-muted-foreground underline hover:text-strong"
+                            onClick={() => setCount(String(speakers.length))}
+                        >
+                            Wrong number?
+                        </Button>
+                    ) : null}
+                </div>
                 {speakers.map((speaker) =>
                     speaker === renaming ? (
                         <form
@@ -79,20 +92,23 @@ export function SpeakerPanel({
                                 setName(speaker);
                             }}
                         >
-                            {speaker}
+                            <span
+                                style={
+                                    speakers.length > 1
+                                        ? {
+                                              color: voiceColor(
+                                                  speaker,
+                                                  speakers,
+                                              ),
+                                          }
+                                        : undefined
+                                }
+                            >
+                                {speaker}
+                            </span>
                         </Button>
                     ),
                 )}
-                {count === null ? (
-                    <Button
-                        variant="link"
-                        size="compact"
-                        className="ml-1 px-1 text-muted-foreground underline hover:text-strong"
-                        onClick={() => setCount(String(speakers.length))}
-                    >
-                        Wrong number?
-                    </Button>
-                ) : null}
             </div>
             {count !== null ? (
                 <form
@@ -158,6 +174,11 @@ export function SpeakerMenu({
         <DropdownMenu>
             <DropdownMenuTrigger
                 aria-label={`Change speaker, now ${speaker}`}
+                style={
+                    speakers.length > 1
+                        ? { color: voiceColor(speaker, speakers) }
+                        : undefined
+                }
                 className="squircle -ml-1.5 self-start rounded-[var(--radius-small)] px-1.5 pt-1.5 pb-0.5 text-small font-semibold text-strong outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
                 {speaker}

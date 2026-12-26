@@ -21,6 +21,8 @@ const start = z.number().int().min(0);
 const count = z.number().int().min(1);
 const blockText = z.string().max(100_000);
 
+const position = z.object({ segment: start, word: start });
+
 const editSchema = z.discriminatedUnion("action", [
     z.object({ action: z.literal("rename"), speaker, name }),
     z.object({
@@ -29,6 +31,13 @@ const editSchema = z.discriminatedUnion("action", [
         count,
         speaker,
         name,
+    }),
+    z.object({
+        action: z.literal("move"),
+        from: position,
+        to: position,
+        name,
+        expected: blockText,
     }),
     z.object({
         action: z.literal("text"),
@@ -40,7 +49,7 @@ const editSchema = z.discriminatedUnion("action", [
     }),
 ]);
 
-/** Edit a block's text, rename a speaker, or move a block to another one. */
+/** Edit a block's text, rename a speaker, or move a block or words to another. */
 export const POST = apiHandler<IdContext>(async (request, context) => {
     const userId = await requireEditor(request);
     const { id } = await (context as IdContext).params;

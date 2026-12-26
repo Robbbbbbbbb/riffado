@@ -54,6 +54,60 @@ async function touchRecording(
 }
 
 /**
+ * Give a run of words to a speaker, splitting segments at its edges. A
+ * segment without word timings moves whole.
+ */
+function moveWords(
+    segments: TranscriptSegment[],
+    { from, to, name, expected }: Extract<TranscriptEdit, { action: "move" }>,
+): TranscriptSegment[] | null {
+    if (to.segment >= segments.length || from.segment > to.segment) return null;
+    const moved: string[] = [];
+    const next: TranscriptSegment[] = [];
+    for (const [i, segment] of segments.entries()) {
+        if (i < from.segment || i > to.segment) {
+            next.push(segment);
+            continue;
+        }
+        const words = segment.words ?? [];
+        const units = words.length || 1;
+        const first = i === from.segment ? from.word : 0;
+        const last = i === to.segment ? to.word : units - 1;
+        if (first > last || last >= units) return null;
+        if (first === 0 && last === units - 1) {
+            moved.push(
+                words.length
+                    ? words.map((w) => w.word).join(" ")
+                    : segment.text,
+            );
+            next.push({ ...segment, speaker: name });
+            continue;
+        }
+        const piece = (begin: number, end: number, speaker: string) => {
+            const part = words.slice(begin, end);
+            if (part.length === 0) return;
+            next.push({
+                speaker,
+                start: part[0].start,
+                end: part[part.length - 1].end,
+                text: part.map((w) => w.word).join(" "),
+                words: part,
+            });
+        };
+        moved.push(
+            words
+                .slice(first, last + 1)
+                .map((w) => w.word)
+                .join(" "),
+        );
+        piece(0, first, segment.speaker);
+        piece(first, last + 1, name);
+        piece(last + 1, units, segment.speaker);
+    }
+    return moved.join(" ") === expected ? next : null;
+}
+
+/**
  * Apply an edit to a copy of the segments. Returns null when it no longer
  * matches them.
  */
@@ -67,6 +121,7 @@ export function applyTranscriptEdit(
             s.speaker === edit.speaker ? { ...s, speaker: edit.name } : s,
         );
     }
+    if (edit.action === "move") return moveWords(segments, edit);
     const end = edit.start + edit.count;
     const target = segments.slice(edit.start, end);
     if (

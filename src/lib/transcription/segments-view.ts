@@ -46,6 +46,16 @@ export function listSpeakers(segments: TranscriptSegment[]): string[] {
     return [...new Set(segments.map((segment) => segment.speaker))];
 }
 
+const VOICES = 6;
+
+/**
+ * A speaker's colour, the same on the waveform and in the transcript.
+ * `speakers` is every label in order of first appearance.
+ */
+export function voiceColor(speaker: string, speakers: string[]): string {
+    return `var(--voice-${(speakers.indexOf(speaker) % VOICES) + 1})`;
+}
+
 /**
  * A few words around `seconds`, or null when nobody speaks near it.
  * Segments without word timings give their whole text.

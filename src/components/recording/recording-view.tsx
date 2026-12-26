@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
+import { AskPanel, type AskScope } from "@/components/ask/ask-panel";
 import { useConfirm } from "@/components/confirm-dialog";
 import {
     RecordingPlayer,
@@ -39,6 +39,7 @@ import { getApiErrorMessage } from "@/lib/api-errors";
 import { toast } from "@/lib/toast";
 import { formatSegments } from "@/lib/transcription/segments-view";
 import { cn } from "@/lib/utils";
+import type { AskSource } from "@/types/ask";
 import type { Recording } from "@/types/recording";
 import type {
     TranscriptEdit,
@@ -75,6 +76,16 @@ interface RecordingViewProps {
     onRenamed?: (filename: string) => void;
     /** Seconds to start playing from, with the transcript open. */
     startAt?: number;
+    /**
+     * The Ask panel, when the parent keeps it open across recordings or
+     * shows cited ones itself.
+     */
+    ask?: {
+        scope: AskScope | null;
+        onScopeChange: (scope: AskScope | null) => void;
+        /** Shows another recording; without it the citation is a link. */
+        onOpenSource?: (source: AskSource) => void;
+    };
     /** Deletes the recording; throw to keep the confirm dialog open. */
     onDelete: () => Promise<void>;
     /** Back link. Phones always show it; desktop only with `showOnDesktop`. */
@@ -120,6 +131,7 @@ export function RecordingView({
     onTranscribeComplete,
     onRenamed,
     startAt,
+    ask,
     onDelete,
     back,
     summaryProviderState,
@@ -320,7 +332,7 @@ export function RecordingView({
     const [shownId, setShownId] = useState(recording.id);
     if (shownId !== recording.id) {
         setShownId(recording.id);
-        setTab(defaultTab);
+        setTab(startAt === undefined ? defaultTab : "transcript");
         setRenaming(false);
         setActiveSource(undefined);
         setEditing(null);
@@ -370,11 +382,26 @@ export function RecordingView({
         if (startAt !== undefined) playerRef.current?.playFrom(startAt);
     }, [startAt]);
 
+    const [ownScope, setOwnScope] = useState<AskScope | null>(null);
+    const askScope = ask ? ask.scope : ownScope;
+    const setAskScope = ask?.onScopeChange ?? setOwnScope;
+    const openSource = (source: AskSource, covering: boolean) => {
+        if (covering) setAskScope(null);
+        if (source.recordingId === recording.id) {
+            setTab("transcript");
+            if (source.seconds !== null) playFrom(source.seconds);
+            return true;
+        }
+        if (!ask?.onOpenSource) return false;
+        ask.onOpenSource(source);
+        return true;
+    };
+
     return (
         <article
             aria-label={displayTitle(recording.filename)}
             className={cn(
-                "relative flex flex-col bg-background max-lg:fixed max-lg:inset-0 max-lg:z-30 max-lg:pt-[env(safe-area-inset-top)] lg:min-h-0 lg:min-w-0 lg:flex-1 lg:bg-reader",
+                "@container relative flex flex-col bg-background max-lg:fixed max-lg:inset-0 max-lg:z-30 max-lg:pt-[env(safe-area-inset-top)] lg:min-h-0 lg:min-w-0 lg:flex-1 lg:bg-reader",
                 className,
             )}
         >
@@ -414,134 +441,156 @@ export function RecordingView({
                 }}
             />
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
-                <div className="flex min-h-full flex-col px-5 pt-4.5 lg:px-10 lg:pt-7 xl:px-24">
-                    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 lg:gap-7">
-                        <header className="flex flex-col gap-2.5 xl:gap-4.5">
-                            <h1 className="font-display text-document-title-compact font-bold text-strong xl:text-document-title">
-                                <RecordingTitle
-                                    variant="display"
-                                    recordingId={recording.id}
-                                    filename={recording.filename}
-                                    onRenamed={onRenamed}
-                                    editing={renaming}
-                                    onEditingChange={setRenaming}
+            <div className="flex min-h-0 flex-1">
+                <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+                    <div
+                        className={cn(
+                            "flex min-h-full flex-col px-5 pt-4.5 lg:pt-7",
+                            askScope ? "lg:px-6" : "lg:px-10 xl:px-24",
+                        )}
+                    >
+                        <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 lg:gap-7">
+                            <header className="flex flex-col gap-2.5 xl:gap-4.5">
+                                <h1 className="font-display text-document-title-compact font-bold text-strong xl:text-document-title">
+                                    <RecordingTitle
+                                        variant="display"
+                                        recordingId={recording.id}
+                                        filename={recording.filename}
+                                        onRenamed={onRenamed}
+                                        editing={renaming}
+                                        onEditingChange={setRenaming}
+                                    />
+                                </h1>
+                                <RecordingMeta
+                                    startTime={recording.startTime}
+                                    durationMs={recording.duration}
+                                    deviceName={deviceName ?? null}
                                 />
-                            </h1>
-                            <RecordingMeta
-                                startTime={recording.startTime}
-                                durationMs={recording.duration}
-                                deviceName={deviceName ?? null}
-                            />
-                            {hasTranscript ? (
-                                <Link
-                                    href={`/ask?recording=${recording.id}`}
-                                    className="self-start text-ui text-subtle underline underline-offset-4 hover:text-foreground"
+                                {hasTranscript ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => setAskScope("recording")}
+                                        className="self-start text-ui text-subtle underline underline-offset-4 hover:text-foreground"
+                                    >
+                                        Ask about this recording
+                                    </button>
+                                ) : null}
+                            </header>
+
+                            <TabsPrimitive.Root
+                                value={tab}
+                                onValueChange={(next) => setTab(next as Tab)}
+                                className="flex flex-col gap-5 lg:gap-7"
+                            >
+                                <TabsPrimitive.List
+                                    aria-label="Recording sections"
+                                    data-glass-host=""
+                                    className="relative isolate flex w-full gap-1 rounded-full bg-foreground/6 p-1 lg:w-80"
                                 >
-                                    Ask about this recording
-                                </Link>
-                            ) : null}
-                        </header>
-
-                        <TabsPrimitive.Root
-                            value={tab}
-                            onValueChange={(next) => setTab(next as Tab)}
-                            className="flex flex-col gap-5 lg:gap-7"
-                        >
-                            <TabsPrimitive.List
-                                aria-label="Recording sections"
-                                data-glass-host=""
-                                className="relative isolate flex w-full gap-1 rounded-full bg-foreground/6 p-1 lg:w-80"
-                            >
-                                <GlassLens value={tab} />
-                                <TabTrigger
+                                    <GlassLens value={tab} />
+                                    <TabTrigger
+                                        value="overview"
+                                        label="Overview"
+                                        selected={tab === "overview"}
+                                    />
+                                    <TabTrigger
+                                        value="transcript"
+                                        label="Transcript"
+                                        selected={tab === "transcript"}
+                                    />
+                                </TabsPrimitive.List>
+                                <TabsPrimitive.Content
                                     value="overview"
-                                    label="Overview"
-                                    selected={tab === "overview"}
-                                />
-                                <TabTrigger
+                                    className={TAB_PANEL_CLASS}
+                                >
+                                    <RecordingOverviewTab
+                                        hasTranscript={hasTranscript}
+                                        summary={summaryData}
+                                        loadStatus={summaryLoadStatus}
+                                        expectSummary={
+                                            recording.hasSummary === true
+                                        }
+                                        onRetryLoad={retrySummaryLoad}
+                                        isSummarizing={isSummarizing}
+                                        error={summaryError}
+                                        providerState={summaryProviderState}
+                                        onSummarize={() =>
+                                            void handleSummarize()
+                                        }
+                                        transcribe={transcribe}
+                                    />
+                                </TabsPrimitive.Content>
+                                <TabsPrimitive.Content
                                     value="transcript"
-                                    label="Transcript"
-                                    selected={tab === "transcript"}
-                                />
-                            </TabsPrimitive.List>
-                            <TabsPrimitive.Content
-                                value="overview"
-                                className={TAB_PANEL_CLASS}
-                            >
-                                <RecordingOverviewTab
-                                    hasTranscript={hasTranscript}
-                                    summary={summaryData}
-                                    loadStatus={summaryLoadStatus}
-                                    expectSummary={
-                                        recording.hasSummary === true
-                                    }
-                                    onRetryLoad={retrySummaryLoad}
-                                    isSummarizing={isSummarizing}
-                                    error={summaryError}
-                                    providerState={summaryProviderState}
-                                    onSummarize={() => void handleSummarize()}
-                                    transcribe={transcribe}
-                                />
-                            </TabsPrimitive.Content>
-                            <TabsPrimitive.Content
-                                value="transcript"
-                                className={TAB_PANEL_CLASS}
-                            >
-                                <RecordingTranscriptTab
-                                    transcripts={transcripts}
-                                    active={active}
-                                    onSelectSource={setActiveSource}
-                                    onPlayFrom={playFrom}
-                                    segments={
-                                        active?.source === "plaud"
-                                            ? undefined
-                                            : segments
-                                    }
-                                    onEditSpeakers={(edit) =>
-                                        void editSpeakers(edit)
-                                    }
-                                    editor={{
-                                        recordingId: recording.id,
-                                        editing,
-                                        onEdit: setEditing,
-                                        onSaved: keepLocal,
-                                        onClose: (changed) => {
-                                            setEditing(null);
-                                            if (changed) onTranscribeComplete();
-                                        },
-                                    }}
-                                    onRevert={revert}
-                                    check={{
-                                        running: check?.running ?? false,
-                                        changes: check?.changes ?? null,
-                                        onRun: () => void runCheck(),
-                                        onDismiss: () => setChecked(null),
-                                    }}
-                                    {...transcribe}
-                                />
-                            </TabsPrimitive.Content>
-                        </TabsPrimitive.Root>
-                        {footer}
-                    </div>
+                                    className={TAB_PANEL_CLASS}
+                                >
+                                    <RecordingTranscriptTab
+                                        transcripts={transcripts}
+                                        active={active}
+                                        onSelectSource={setActiveSource}
+                                        onPlayFrom={playFrom}
+                                        segments={
+                                            active?.source === "plaud"
+                                                ? undefined
+                                                : segments
+                                        }
+                                        onEditSpeakers={(edit) =>
+                                            void editSpeakers(edit)
+                                        }
+                                        editor={{
+                                            recordingId: recording.id,
+                                            editing,
+                                            onEdit: setEditing,
+                                            onSaved: keepLocal,
+                                            onClose: (changed) => {
+                                                setEditing(null);
+                                                if (changed)
+                                                    onTranscribeComplete();
+                                            },
+                                        }}
+                                        onRevert={revert}
+                                        check={{
+                                            running: check?.running ?? false,
+                                            changes: check?.changes ?? null,
+                                            onRun: () => void runCheck(),
+                                            onDismiss: () => setChecked(null),
+                                        }}
+                                        {...transcribe}
+                                    />
+                                </TabsPrimitive.Content>
+                            </TabsPrimitive.Root>
+                            {footer}
+                        </div>
 
-                    {/* Sticky in the same column as the content, so the
+                        {/* Sticky in the same column as the content, so the
                         player lines up with it, content scrolls under it,
                         and the last line always clears it. */}
-                    <div className="pointer-events-none sticky bottom-0 mt-auto -mx-5 bg-linear-to-b from-transparent to-background to-40% px-3 pt-8 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:mx-0 lg:bg-none lg:px-0 lg:pt-9 lg:pb-7">
-                        <RecordingPlayer
-                            controlRef={playerRef}
-                            segments={segments}
-                            recording={recording}
-                            initialPlaybackSpeed={player.initialPlaybackSpeed}
-                            initialVolume={player.initialVolume}
-                            initialAutoPlayNext={player.initialAutoPlayNext}
-                            scrubberStyle={player.scrubberStyle}
-                            onEnded={player.onEnded}
-                            className="pointer-events-auto mx-auto max-w-2xl"
-                        />
+                        <div className="pointer-events-none sticky bottom-0 mt-auto -mx-5 bg-linear-to-b from-transparent to-background to-40% px-3 pt-8 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:mx-0 lg:bg-none lg:px-0 lg:pt-9 lg:pb-7">
+                            <RecordingPlayer
+                                controlRef={playerRef}
+                                segments={segments}
+                                recording={recording}
+                                initialPlaybackSpeed={
+                                    player.initialPlaybackSpeed
+                                }
+                                initialVolume={player.initialVolume}
+                                initialAutoPlayNext={player.initialAutoPlayNext}
+                                scrubberStyle={player.scrubberStyle}
+                                onEnded={player.onEnded}
+                                className="pointer-events-auto mx-auto max-w-2xl"
+                            />
+                        </div>
                     </div>
                 </div>
+                {askScope ? (
+                    <AskPanel
+                        recordingId={recording.id}
+                        scope={askScope}
+                        onScopeChange={setAskScope}
+                        onClose={() => setAskScope(null)}
+                        onOpenSource={openSource}
+                    />
+                ) : null}
             </div>
         </article>
     );
