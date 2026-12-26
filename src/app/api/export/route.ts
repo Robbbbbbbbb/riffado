@@ -11,6 +11,7 @@ import { requireApiSession } from "@/lib/auth-server";
 import { decryptJsonField, decryptText } from "@/lib/encryption/fields";
 import { AppError, apiHandler, ErrorCode } from "@/lib/errors";
 import { captureServerEvent } from "@/lib/posthog-server";
+import type { TranscriptSegment } from "@/types/transcription";
 
 // GET - Export recordings in specified format
 export const GET = apiHandler(async (request: Request) => {
@@ -84,6 +85,14 @@ export const GET = apiHandler(async (request: Request) => {
             { ...t, text: decryptText(t.text) },
         ]),
     );
+    // Only the user's own transcript can carry segments, so they are keyed
+    // separately from the one-transcript-per-recording map above.
+    const segmentsMap = new Map(
+        userTranscriptions.flatMap((t) => {
+            const segments = decryptJsonField<TranscriptSegment[]>(t.segments);
+            return segments ? [[t.recordingId, segments] as const] : [];
+        }),
+    );
     const decryptedRecordings = userRecordings.map((r) => ({
         ...r,
         filename: decryptText(r.filename),
@@ -107,6 +116,7 @@ export const GET = apiHandler(async (request: Request) => {
                         filesize: recording.filesize,
                         transcription:
                             transcriptionMap.get(recording.id)?.text || null,
+                        segments: segmentsMap.get(recording.id) ?? null,
                         summary: enhancement
                             ? {
                                   summary: enhancement.summary,

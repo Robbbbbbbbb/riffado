@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { aiEnhancements, recordings, transcriptions } from "@/db/schema";
 import { decryptJsonField, decryptText } from "@/lib/encryption/fields";
 import type { StorageProvider } from "@/lib/storage/types";
+import type { TranscriptSegment } from "@/types/transcription";
 
 export interface ArchiveResult {
     recordingCount: number;
@@ -23,6 +24,7 @@ interface ManifestRecording {
     deviceSn: string;
     audio: { included: boolean; path: string | null; reason?: string };
     transcript: { included: boolean; path: string | null };
+    segments: { included: boolean; path: string | null };
     summary: { included: boolean; path: string | null };
 }
 
@@ -88,6 +90,13 @@ export async function buildAndUploadExportArchive(input: {
             : [];
     const transcriptionMap = new Map(
         userTranscriptions.map((t) => [t.recordingId, decryptText(t.text)]),
+    );
+
+    const segmentsMap = new Map(
+        userTranscriptions.flatMap((t) => {
+            const segments = decryptJsonField<TranscriptSegment[]>(t.segments);
+            return segments ? [[t.recordingId, segments] as const] : [];
+        }),
     );
 
     const userEnhancements =
@@ -207,6 +216,7 @@ export async function buildAndUploadExportArchive(input: {
             deviceSn: recording.deviceSn,
             audio: { included: false, path: null },
             transcript: { included: false, path: null },
+            segments: { included: false, path: null },
             summary: { included: false, path: null },
         };
 
@@ -295,6 +305,16 @@ export async function buildAndUploadExportArchive(input: {
                 name: transcriptPath,
             });
             entry.transcript = { included: true, path: transcriptPath };
+        }
+
+        const segments = segmentsMap.get(recording.id);
+        if (segments) {
+            const segmentsPath = `${folder}/segments.json`;
+            archive.append(
+                Buffer.from(JSON.stringify(segments, null, 2), "utf-8"),
+                { name: segmentsPath },
+            );
+            entry.segments = { included: true, path: segmentsPath };
         }
 
         const enhancement = enhancementMap.get(recording.id);

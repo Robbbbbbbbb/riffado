@@ -53,6 +53,7 @@ import { createTranscriptionClient } from "@/lib/transcription/openai-client";
 import { transcribeOpenAIDiarized } from "@/lib/transcription/openai-diarized-transcribe";
 import { upsertTranscription } from "@/lib/transcription/persist";
 import { emitEvent } from "@/lib/webhooks/emit";
+import type { TranscriptSegment } from "@/types/transcription";
 
 /**
  * Discriminator for typed error handling at the route boundary. Internal
@@ -162,6 +163,7 @@ export async function storeBrowserTranscription(
                     .update(transcriptions)
                     .set({
                         text: encryptedText,
+                        segments: null,
                         detectedLanguage,
                         transcriptionType: "browser",
                         provider: "browser",
@@ -433,6 +435,7 @@ async function transcribeRecordingInner(
         };
 
         let transcriptionText: string;
+        let segments: TranscriptSegment[] | undefined;
         let detectedLanguage: string | null;
         let persistProvider: string;
         let persistModel: string;
@@ -562,6 +565,7 @@ async function transcribeRecordingInner(
                                 timeoutMs: env.WHISPER_REQUEST_TIMEOUT_MS,
                             });
                             transcriptionText = parsed.text;
+                            segments = parsed.segments;
                             detectedLanguage = parsed.detectedLanguage;
                         } else {
                             const compressed = await maybeCompressForWhisper(
@@ -612,6 +616,7 @@ async function transcribeRecordingInner(
             userId,
             recordingId,
             text: transcriptionText,
+            segments,
             detectedLanguage,
             source: "riffado",
             provider: persistProvider,

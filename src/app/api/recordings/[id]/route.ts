@@ -69,7 +69,11 @@ export const GET = apiHandler<IdContext>(async (request, context) => {
             filename: decryptText(recording.filename),
         },
         transcription: transcription
-            ? { ...transcription, text: decryptText(transcription.text) }
+            ? {
+                  ...transcription,
+                  text: decryptText(transcription.text),
+                  segments: undefined,
+              }
             : null,
     });
 });

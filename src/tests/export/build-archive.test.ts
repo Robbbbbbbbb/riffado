@@ -180,6 +180,7 @@ describe("buildAndUploadExportArchive", () => {
                 {
                     recordingId: "rec-1",
                     text: "enc-transcript",
+                    segments: { c: "envelope" },
                 },
             ],
             [
@@ -212,6 +213,7 @@ describe("buildAndUploadExportArchive", () => {
         expect(names.some((n) => n.endsWith("/audio.mp3"))).toBe(true);
         expect(names.some((n) => n.endsWith("/transcript.txt"))).toBe(true);
         expect(names.some((n) => n.endsWith("/summary.json"))).toBe(true);
+        expect(names.some((n) => n.endsWith("/segments.json"))).toBe(true);
 
         const manifest = JSON.parse(
             entries.get("manifest.json")?.buffer.toString("utf-8") ?? "{}",

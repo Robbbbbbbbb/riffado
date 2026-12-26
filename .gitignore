@@ -53,6 +53,24 @@ next-env.d.ts
 /audio
 plans/
 
+# audio files (recordings can hold private conversations)
+*.aac
+*.aif
+*.aiff
+*.amr
+*.caf
+*.flac
+*.m4a
+*.mp3
+*.oga
+*.ogg
+*.opus
+*.wav
+*.weba
+*.wma
+# synthetic test fixtures stay tracked
+!/src/tests/fixtures/*.mp3
+
 # bun (we use pnpm; bun is only a runtime for scripts/tests)
 bun.lock
 /src/.source

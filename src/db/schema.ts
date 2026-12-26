@@ -348,6 +348,9 @@ export const transcriptions = pgTable(
             .notNull()
             .references(() => users.id, { onDelete: "cascade" }),
         text: text("text").notNull(),
+        // Speaker segments with word timings (TranscriptSegment[]), in an
+        // encryptJsonField envelope. Null when the provider returns none.
+        segments: jsonb("segments"),
         detectedLanguage: varchar("detected_language", { length: 10 }), // ISO 639-1 language code detected by Whisper
         transcriptionType: varchar("transcription_type", { length: 10 })
             .notNull()

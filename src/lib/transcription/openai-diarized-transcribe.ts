@@ -5,6 +5,7 @@ import {
     transcodeToMp3Segments,
 } from "@/lib/transcription/ffmpeg";
 import { buildTranscriptionParams } from "@/lib/transcription/format";
+import type { TranscriptSegment, TranscriptWord } from "@/types/transcription";
 
 // OpenAI currently rejects diarization chunks over 1,400 seconds. Leave a
 // margin for container timestamps and provider-side chunk boundary changes.
@@ -20,10 +21,19 @@ interface DiarizedTranscriptionOptions {
     timeoutMs: number;
 }
 
-/** Normalize and locally chunk audio before calling OpenAI's diarization API. */
+/**
+ * Normalize audio to MP3 and transcribe it with speaker labels. OpenAI's
+ * `gpt-*` models cap audio length, so their input is chunked; other
+ * (self-hosted) servers get the whole file, which keeps speaker numbering
+ * consistent across the recording.
+ */
 export async function transcribeOpenAIDiarized(
     options: DiarizedTranscriptionOptions,
-): Promise<{ text: string; detectedLanguage: null }> {
+): Promise<{
+    text: string;
+    segments: TranscriptSegment[];
+    detectedLanguage: null;
+}> {
     const {
         client,
         model,
@@ -34,12 +44,12 @@ export async function transcribeOpenAIDiarized(
         timeoutMs,
     } = options;
     const durationSeconds = durationMs / 1000;
-    const chunkCount = Math.max(
-        1,
-        Math.ceil(durationSeconds / MAX_CHUNK_SECONDS),
-    );
+    const chunkCount = model.includes("gpt-")
+        ? Math.max(1, Math.ceil(durationSeconds / MAX_CHUNK_SECONDS))
+        : 1;
     const chunkDuration = durationSeconds / chunkCount;
     const formattedTurns: string[] = [];
+    const segments: TranscriptSegment[] = [];
 
     const transcribeChunk = async (
         mp3: Buffer,
@@ -57,14 +67,14 @@ export async function transcribeOpenAIDiarized(
             { timeout: timeoutMs },
         );
         const diarized = response as TranscriptionDiarized;
-        formattedTurns.push(
-            ...formatDiarizedResponse(
-                diarized,
-                index,
-                count,
-                index * chunkDuration,
-            ),
+        const formatted = formatDiarizedResponse(
+            diarized,
+            index,
+            count,
+            index * chunkDuration,
         );
+        formattedTurns.push(...formatted.turns);
+        segments.push(...formatted.segments);
     };
 
     if (chunkCount === 1) {
@@ -80,6 +90,7 @@ export async function transcribeOpenAIDiarized(
 
     return {
         text: formattedTurns.join("\n\n"),
+        segments,
         detectedLanguage: null,
     };
 }
@@ -105,41 +116,75 @@ function formatDiarizedResponse(
     partIndex: number,
     partCount: number,
     timeOffsetSeconds: number,
-): string[] {
-    const formattedTurns: string[] = [];
+): { turns: string[]; segments: TranscriptSegment[] } {
     const speakerNumbers = new Map<string, number>();
-    const turns: Array<{
-        speaker: string;
-        start: number;
-        text: string;
-    }> = [];
+    const partLabel = partCount > 1 ? ` · Part ${partIndex + 1}` : "";
+    const segments: TranscriptSegment[] = [];
+    const turns: TranscriptSegment[] = [];
 
     for (const segment of response.segments ?? []) {
-        const previous = turns.at(-1);
-        if (previous?.speaker === segment.speaker) {
-            previous.text = `${previous.text} ${segment.text.trim()}`;
-        } else {
-            turns.push({
-                speaker: segment.speaker,
-                start: segment.start,
-                text: segment.text.trim(),
-            });
-        }
-    }
-
-    for (const turn of turns) {
-        let speakerNumber = speakerNumbers.get(turn.speaker);
+        let speakerNumber = speakerNumbers.get(segment.speaker);
         if (speakerNumber === undefined) {
             speakerNumber = speakerNumbers.size + 1;
-            speakerNumbers.set(turn.speaker, speakerNumber);
+            speakerNumbers.set(segment.speaker, speakerNumber);
         }
-        const partLabel = partCount > 1 ? ` · Part ${partIndex + 1}` : "";
-        formattedTurns.push(
-            `[${formatTimestamp(timeOffsetSeconds + turn.start)}] Speaker ${speakerNumber}${partLabel}\n${turn.text}`,
-        );
+        const speaker = `Speaker ${speakerNumber}${partLabel}`;
+        const start = timeOffsetSeconds + segment.start;
+        const end = timeOffsetSeconds + (segment.end ?? segment.start);
+        const text = segment.text.trim();
+        const words = readWords(segment, timeOffsetSeconds);
+        segments.push({
+            speaker,
+            start,
+            end,
+            text,
+            ...(words.length > 0 ? { words } : {}),
+        });
+
+        const previous = turns.at(-1);
+        if (previous?.speaker === speaker) {
+            previous.text = `${previous.text} ${text}`;
+        } else {
+            turns.push({ speaker, start, end, text });
+        }
     }
 
-    return formattedTurns;
+    return {
+        turns: turns.map(
+            (turn) =>
+                `[${formatTimestamp(turn.start)}] ${turn.speaker}\n${turn.text}`,
+        ),
+        segments,
+    };
+}
+
+/**
+ * Word timings are an extension some OpenAI-compatible servers (WhisperX)
+ * add to each segment; the SDK types don't declare them.
+ */
+function readWords(
+    segment: object,
+    timeOffsetSeconds: number,
+): TranscriptWord[] {
+    const { words } = segment as { words?: unknown };
+    if (!Array.isArray(words)) return [];
+    return words.flatMap((entry: unknown) => {
+        const { word, start, end } = (entry ?? {}) as Partial<TranscriptWord>;
+        if (
+            typeof word !== "string" ||
+            !Number.isFinite(start) ||
+            !Number.isFinite(end)
+        ) {
+            return [];
+        }
+        return [
+            {
+                word,
+                start: timeOffsetSeconds + (start as number),
+                end: timeOffsetSeconds + (end as number),
+            },
+        ];
+    });
 }
 
 function formatTimestamp(seconds: number): string {

@@ -63,6 +63,7 @@ const transcription = {
     recordingId: "rec-1",
     userId: "user-1",
     text: "encrypted:Hello world",
+    segments: null,
     detectedLanguage: "en",
     transcriptionType: "server",
     provider: "openai",

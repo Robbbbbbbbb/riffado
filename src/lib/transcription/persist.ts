@@ -2,6 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { aiEnhancements, recordings, transcriptions } from "@/db/schema";
 import { encryptJsonField, encryptText } from "@/lib/encryption/fields";
+import type { TranscriptSegment } from "@/types/transcription";
 
 /**
  * Provenance of a transcript row, orthogonal to `transcriptionType`:
@@ -21,6 +22,8 @@ export interface UpsertTranscriptionArgs {
     recordingId: string;
     /** Plaintext transcript; this helper encrypts it at rest. */
     text: string;
+    /** Speaker segments; encrypted here. Omitting them clears stored ones. */
+    segments?: TranscriptSegment[];
     detectedLanguage: string | null;
     source: TranscriptSource;
     provider: string;
@@ -71,6 +74,7 @@ export async function upsertTranscription(
         userId,
         recordingId,
         text,
+        segments,
         detectedLanguage,
         source,
         provider,
@@ -109,12 +113,16 @@ export async function upsertTranscription(
                 .limit(1);
 
             const encryptedText = encryptText(text);
+            const encryptedSegments = segments?.length
+                ? encryptJsonField(segments)
+                : null;
 
             if (current) {
                 await tx
                     .update(transcriptions)
                     .set({
                         text: encryptedText,
+                        segments: encryptedSegments,
                         detectedLanguage,
                         transcriptionType,
                         provider,
@@ -132,6 +140,7 @@ export async function upsertTranscription(
                     recordingId,
                     userId,
                     text: encryptedText,
+                    segments: encryptedSegments,
                     detectedLanguage,
                     transcriptionType,
                     provider,
