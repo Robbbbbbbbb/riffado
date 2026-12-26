@@ -14,6 +14,7 @@ import type * as React from "react";
 import { useId } from "react";
 import { UserMenu } from "@/components/dashboard/user-menu";
 import { LogoWordmark } from "@/components/icons/logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { StatusDot } from "@/components/ui/status-dot";
 import {
@@ -306,10 +307,14 @@ export function LibrarySidebar({
                         </Link>
                     </Button>
                 )}
+                <ThemeToggle
+                    persist
+                    className="mt-auto size-8 border-0 bg-transparent text-foreground hover:bg-accent"
+                />
                 <Button
                     variant="ghost"
                     size="icon-compact"
-                    className={cn(icon, "mt-auto")}
+                    className={icon}
                     aria-label="Settings"
                     onClick={onOpenSettings}
                     onPointerEnter={onSettingsIntent}
@@ -407,6 +412,10 @@ export function LibrarySidebar({
                     userEmail={userEmail}
                     userName={userName}
                     onOpenShortcuts={onOpenShortcuts}
+                />
+                <ThemeToggle
+                    persist
+                    className="size-7 border-0 bg-transparent text-foreground hover:bg-accent"
                 />
                 <Tooltip>
                     <TooltipTrigger asChild>

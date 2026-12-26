@@ -3,10 +3,20 @@
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
+import { useTheme as useSavedTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 
-export function ThemeToggle({ className }: { className?: string }) {
-    const { setTheme, resolvedTheme } = useTheme();
+interface ThemeToggleProps {
+    className?: string;
+    /** Also save the choice to the signed-in user's settings. */
+    persist?: boolean;
+}
+
+/** One click between light and dark. */
+export function ThemeToggle({ className, persist }: ThemeToggleProps) {
+    const { setTheme: setLocalTheme, resolvedTheme } = useTheme();
+    const { setTheme: saveTheme } = useSavedTheme("system");
+    const setTheme = persist ? saveTheme : setLocalTheme;
     const [mounted, setMounted] = useState(false);
 
     // useEffect+setState on mount is the next-themes-recommended pattern for

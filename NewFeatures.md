@@ -62,6 +62,7 @@ Both export formats include speaker segments, and include the edited transcript 
 - Liquid Glass tabs, filter controls and play button (WebGL2, with a plain fallback).
 - Translucent sidebar, menus, dialogs and player.
 - The sidebar is on the Library, recording and Settings pages on desktop, and folds to a narrow rail. Expand it for your recorders and account menu.
+- A light/dark button in the sidebar and phone menu; the choice is saved to your account.
 - A new waveform of rounded bars, coloured by speaker when there are two or more, with a glowing playhead.
 - A floating two-row player, and a gradient waveform on the sign-in pages.
 

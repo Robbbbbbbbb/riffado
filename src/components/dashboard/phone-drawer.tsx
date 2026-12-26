@@ -35,6 +35,7 @@ import {
 } from "@/components/dashboard/user-menu";
 import { LogoWordmark } from "@/components/icons/logo";
 import { ReportBugDialog } from "@/components/report-bug-dialog";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { APP_SOURCE_URL } from "@/lib/version";
 import type { RecorderDevice } from "@/types/device";
@@ -374,18 +375,24 @@ export function PhoneDrawer({
                                 plaudNeedsReconnect={plaudNeedsReconnect}
                             />
 
-                            <DrawerButton
-                                icon={<Settings aria-hidden="true" />}
-                                className="font-medium"
-                                onClick={() => {
-                                    close();
-                                    onOpenSettings();
-                                }}
-                                onPointerDown={onSettingsIntent}
-                                onFocus={onSettingsIntent}
-                            >
-                                Settings
-                            </DrawerButton>
+                            <div className="flex items-center gap-2">
+                                <DrawerButton
+                                    icon={<Settings aria-hidden="true" />}
+                                    className="min-w-0 flex-1 font-medium"
+                                    onClick={() => {
+                                        close();
+                                        onOpenSettings();
+                                    }}
+                                    onPointerDown={onSettingsIntent}
+                                    onFocus={onSettingsIntent}
+                                >
+                                    Settings
+                                </DrawerButton>
+                                <ThemeToggle
+                                    persist
+                                    className="size-11 shrink-0 border-0 bg-transparent text-foreground"
+                                />
+                            </div>
                         </div>
 
                         <div className="mt-auto flex shrink-0 flex-col gap-0.5 border-t border-border pt-2.5">
