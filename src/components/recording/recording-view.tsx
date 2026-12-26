@@ -30,6 +30,7 @@ import type {
 } from "@/components/recording/types";
 import { RecordingTitle } from "@/components/recordings/recording-title";
 import type { SummaryPrompts } from "@/hooks/use-summary-prompts";
+import { useTranscriptSegments } from "@/hooks/use-transcript-segments";
 import { useTranscriptionSummary } from "@/hooks/use-transcription-summary";
 import { cn } from "@/lib/utils";
 import type { Recording } from "@/types/recording";
@@ -123,6 +124,10 @@ export function RecordingView({
     const active =
         transcripts.find((t) => t.source === activeSource) ?? transcripts[0];
     const hasTranscript = Boolean(active?.text);
+    const segments = useTranscriptSegments(
+        recording.id,
+        transcripts.find((t) => t.source === "riffado")?.text,
+    );
 
     const {
         summaryData,
@@ -359,6 +364,11 @@ export function RecordingView({
                                     active={active}
                                     onSelectSource={setActiveSource}
                                     onPlayFrom={playFrom}
+                                    segments={
+                                        active?.source === "riffado"
+                                            ? segments
+                                            : null
+                                    }
                                     {...transcribe}
                                 />
                             </TabsPrimitive.Content>
@@ -372,6 +382,7 @@ export function RecordingView({
                     <div className="pointer-events-none sticky bottom-0 mt-auto -mx-5 bg-linear-to-b from-transparent to-background to-40% px-3 pt-8 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:mx-0 lg:bg-none lg:px-0 lg:pt-9 lg:pb-7">
                         <RecordingPlayer
                             controlRef={playerRef}
+                            segments={segments}
                             recording={recording}
                             initialPlaybackSpeed={player.initialPlaybackSpeed}
                             initialVolume={player.initialVolume}

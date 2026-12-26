@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment } from "react";
 import {
     type BrowserTranscriptionPhase,
     browserPhaseLabel,
@@ -18,7 +19,13 @@ import type {
 import { Button, touchTargetClass } from "@/components/ui/button";
 import { FilterGroup } from "@/components/ui/filter-group";
 import { StatusLine } from "@/components/ui/status-dot";
+import { formatStamp } from "@/lib/format-duration";
+import {
+    groupTurns,
+    type SpeakerTurn,
+} from "@/lib/transcription/segments-view";
 import { cn } from "@/lib/utils";
+import type { TranscriptSegment } from "@/types/transcription";
 
 /** One block of transcript: optional timestamp, optional speaker label, text. */
 export interface TranscriptBlock {
@@ -161,6 +168,8 @@ interface Props extends TranscribeOptions {
     transcripts: RecordingTranscript[];
     active: RecordingTranscript | undefined;
     onSelectSource: (source: string) => void;
+    /** Timed segments of the active transcript; makes its words clickable. */
+    segments?: TranscriptSegment[] | null;
     /** Seeks the player to `seconds` and plays from there. */
     onPlayFrom?: (seconds: number) => void;
 }
@@ -170,6 +179,7 @@ export function RecordingTranscriptTab({
     transcripts,
     active,
     onSelectSource,
+    segments,
     onPlayFrom,
     ...transcribe
 }: Props) {
@@ -183,7 +193,8 @@ export function RecordingTranscriptTab({
         );
     }
 
-    const blocks = parseTranscript(active.text);
+    const turns = segments?.length ? groupTurns(segments) : null;
+    const blocks = turns ? turns.map(turnBlock) : parseTranscript(active.text);
     const hasTimes = blocks.some((b) => b.time !== null);
     const words = blocks.reduce((sum, b) => sum + countWords(b.text), 0);
     const facts = [
@@ -205,7 +216,18 @@ export function RecordingTranscriptTab({
                 />
             ) : null}
 
-            <ol className="flex flex-col gap-4 lg:gap-5">
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: a pointer shortcut; keyboard users play each block from its timestamp button */}
+            <ol
+                className="flex flex-col gap-4 lg:gap-5"
+                onClick={(event) => {
+                    const word = (event.target as Element).closest(
+                        "[data-start]",
+                    );
+                    // A click that ends a text selection is not a seek.
+                    if (!word || window.getSelection()?.toString()) return;
+                    onPlayFrom?.(Number(word.getAttribute("data-start")));
+                }}
+            >
                 {blocks.map((block, i) => (
                     <li
                         // biome-ignore lint/suspicious/noArrayIndexKey: blocks are re-parsed from the text on every render and never reordered
@@ -230,7 +252,11 @@ export function RecordingTranscriptTab({
                             ) : null}
                             {block.text ? (
                                 <p className="text-transcript text-foreground">
-                                    {block.text}
+                                    {turns && onPlayFrom ? (
+                                        <TimedWords turn={turns[i]} />
+                                    ) : (
+                                        block.text
+                                    )}
                                 </p>
                             ) : null}
                         </div>
@@ -243,6 +269,38 @@ export function RecordingTranscriptTab({
             </p>
         </div>
     );
+}
+
+function turnBlock(turn: SpeakerTurn): TranscriptBlock {
+    return {
+        time: formatStamp(turn.start),
+        speaker: turn.speaker,
+        text: turn.segments.map((segment) => segment.text).join(" "),
+    };
+}
+
+/**
+ * A turn's words, each carrying its start time. Plain spans rather than
+ * buttons: a long meeting has tens of thousands of words.
+ */
+function TimedWords({ turn }: { turn: SpeakerTurn }) {
+    const pieces = turn.segments.flatMap((segment) =>
+        segment.words?.length
+            ? segment.words.map(({ word, start }) => ({ text: word, start }))
+            : [{ text: segment.text, start: segment.start }],
+    );
+    return pieces.map((piece, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: words are never reordered within a render of the transcript
+        <Fragment key={i}>
+            {i > 0 ? " " : null}
+            <span
+                data-start={piece.start}
+                className="cursor-pointer rounded-sm hover:bg-accent hover:text-strong"
+            >
+                {piece.text}
+            </span>
+        </Fragment>
+    ));
 }
 
 /**

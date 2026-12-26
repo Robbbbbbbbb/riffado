@@ -22,7 +22,9 @@ import { NightSlider } from "@/components/recording/night-slider";
 import { DotWaveform } from "@/components/ui/dot-waveform";
 import { Slider } from "@/components/ui/slider";
 import { formatTimeLike } from "@/lib/format-duration";
+import { snippetAt } from "@/lib/transcription/segments-view";
 import { cn } from "@/lib/utils";
+import type { TranscriptSegment } from "@/types/transcription";
 
 /** Seconds the skip buttons and the arrow keys jump. */
 export const SKIP_SECONDS = 10;
@@ -47,6 +49,8 @@ interface Props {
     waveformPeaks: number[] | null;
     waveformStatus: WaveformStatus;
     onDecodeWaveform: () => void;
+    /** Timed transcript, shown as a snippet over the scrubber. */
+    segments?: TranscriptSegment[] | null;
 }
 
 /**
@@ -74,6 +78,7 @@ export function RecordingPlayerControls({
     waveformPeaks,
     waveformStatus,
     onDecodeWaveform,
+    segments,
 }: Props) {
     const seekDisabled = !duration;
     const ratio = duration > 0 ? currentTime / duration : 0;
@@ -123,7 +128,7 @@ export function RecordingPlayerControls({
                 {formatTimeLike(currentTime, duration)}
             </span>
 
-            <div className="relative min-w-0 flex-1">
+            <SnippetArea segments={segments} duration={duration}>
                 {scrubberStyle === "slider" ? (
                     <NightSlider
                         value={[ratio * 100]}
@@ -146,7 +151,7 @@ export function RecordingPlayerControls({
                         onSeekRatio={onSeekRatio}
                     />
                 )}
-            </div>
+            </SnippetArea>
 
             <span className="shrink-0 text-small tabular-nums text-night-text">
                 {formatTimeLike(duration, duration)}
@@ -180,6 +185,65 @@ export function RecordingPlayerControls({
                 onVolumeChange={onVolumeChange}
                 onToggleMute={onToggleMute}
             />
+        </div>
+    );
+}
+
+/**
+ * Wraps the scrubber and shows what is said under the pointer, while
+ * hovering and while dragging.
+ */
+function SnippetArea({
+    segments,
+    duration,
+    children,
+}: {
+    segments?: TranscriptSegment[] | null;
+    duration: number;
+    children: ReactNode;
+}) {
+    const [ratio, setRatio] = useState<number | null>(null);
+    const snippet =
+        ratio !== null && segments && duration > 0
+            ? snippetAt(segments, ratio * duration)
+            : null;
+
+    const track = (e: PointerEvent<HTMLDivElement>) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        setRatio(
+            Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+        );
+    };
+    const clear = () => setRatio(null);
+
+    return (
+        <div
+            className="relative min-w-0 flex-1"
+            onPointerDown={track}
+            onPointerMove={track}
+            onPointerLeave={clear}
+            onPointerCancel={clear}
+        >
+            {children}
+            {snippet && ratio !== null ? (
+                <div
+                    data-testid="scrubber-snippet"
+                    aria-hidden="true"
+                    className="squircle pointer-events-none absolute bottom-full z-50 mb-3 w-64 rounded-[var(--radius-control)] border border-border bg-popover p-3 text-popover-foreground shadow-md"
+                    // Sliding the box by the same ratio keeps it inside the bar.
+                    style={{
+                        left: `${ratio * 100}%`,
+                        transform: `translateX(-${ratio * 100}%)`,
+                    }}
+                >
+                    <p className="text-xs font-semibold tabular-nums text-strong">
+                        {snippet.speaker} ·{" "}
+                        {formatTimeLike(ratio * duration, duration)}
+                    </p>
+                    <p className="line-clamp-3 text-small">{snippet.text}</p>
+                </div>
+            ) : null}
         </div>
     );
 }

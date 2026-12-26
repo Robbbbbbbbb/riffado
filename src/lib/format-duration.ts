@@ -39,6 +39,15 @@ export function formatTimeLike(current: number, reference: number): string {
     return `${m}:${pad2(s)}`;
 }
 
+/** A transcript stamp: `MM:SS`, or `HH:MM:SS` past the hour. */
+export function formatStamp(seconds: number): string {
+    const total = Math.max(0, Math.floor(seconds));
+    const h = Math.floor(total / 3600);
+    const pad2 = (n: number) => n.toString().padStart(2, "0");
+    const clock = `${pad2(Math.floor((total % 3600) / 60))}:${pad2(total % 60)}`;
+    return h > 0 ? `${pad2(h)}:${clock}` : clock;
+}
+
 export function formatDurationMs(ms: number): string {
     if (!Number.isFinite(ms) || ms < 0) return "0:00";
     return formatDuration(ms / 1000);

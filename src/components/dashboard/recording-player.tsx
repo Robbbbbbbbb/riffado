@@ -11,6 +11,7 @@ import { usePlaybackKeyboard } from "@/hooks/use-playback-keyboard";
 import { useWaveform } from "@/hooks/use-waveform";
 import { cn } from "@/lib/utils";
 import type { Recording } from "@/types/recording";
+import type { TranscriptSegment } from "@/types/transcription";
 
 /** What the reader can ask of the player (transcript timestamps). */
 export interface RecordingPlayerHandle {
@@ -24,6 +25,8 @@ interface RecordingPlayerProps extends PlayerPreferences {
     onEnded?: () => void;
     /** Receives the player's handle, for play-from-here elsewhere. */
     controlRef?: Ref<RecordingPlayerHandle>;
+    /** Timed transcript for the scrubber snippet. */
+    segments?: TranscriptSegment[] | null;
     className?: string;
 }
 
@@ -45,6 +48,7 @@ export function RecordingPlayer({
     initialAutoPlayNext = false,
     scrubberStyle = "waveform",
     controlRef,
+    segments,
     className,
 }: RecordingPlayerProps) {
     const {
@@ -120,6 +124,7 @@ export function RecordingPlayer({
                 waveformPeaks={waveformPeaks}
                 waveformStatus={waveformStatus}
                 onDecodeWaveform={triggerWaveformDecode}
+                segments={segments}
             />
             <audio ref={audioRef} preload="metadata" className="hidden">
                 <track kind="captions" />
