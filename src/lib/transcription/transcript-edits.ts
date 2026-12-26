@@ -108,15 +108,66 @@ export async function revertTranscriptEdits(
     });
 }
 
-/**
- * Save an edit in the recording's `mixed` transcript, creating it from the
- * user's own transcript on first edit. The original row is never written.
- * Returns the edited segments.
- */
-export async function saveTranscriptEdit(
+const editableRows = (userId: string, recordingId: string) =>
+    and(
+        eq(transcriptions.recordingId, recordingId),
+        eq(transcriptions.userId, userId),
+        inArray(transcriptions.source, ["riffado", "mixed"]),
+    );
+
+function pickEditable(rows: (typeof transcriptions.$inferSelect)[]) {
+    const edited = rows.find((row) => row.source === "mixed");
+    const base = edited ?? rows.find((row) => row.source === "riffado");
+    const segments = decryptJsonField<TranscriptSegment[]>(base?.segments);
+    if (!base || !segments) {
+        throw new AppError(
+            ErrorCode.NOT_FOUND,
+            "This transcript has no speaker segments. Transcribe it again.",
+            404,
+        );
+    }
+    return { edited, base, segments };
+}
+
+/** The segments an edit would apply to: the edited copy, or the original. */
+export async function readEditableSegments(
     userId: string,
     recordingId: string,
-    edit: TranscriptEdit,
+): Promise<TranscriptSegment[]> {
+    const [recording] = await db
+        .select({ id: recordings.id })
+        .from(recordings)
+        .where(
+            and(
+                eq(recordings.id, recordingId),
+                eq(recordings.userId, userId),
+                isNull(recordings.deletedAt),
+            ),
+        )
+        .limit(1);
+    if (!recording) {
+        throw new AppError(
+            ErrorCode.RECORDING_NOT_FOUND,
+            "Recording not found",
+            404,
+        );
+    }
+    const rows = await db
+        .select()
+        .from(transcriptions)
+        .where(editableRows(userId, recordingId));
+    return pickEditable(rows).segments;
+}
+
+/**
+ * Change the recording's `mixed` transcript, creating it from the user's own
+ * transcript on first change. The original row is never written. `change`
+ * returns null when the transcript is not the one it expected.
+ */
+export async function updateEditedTranscript(
+    userId: string,
+    recordingId: string,
+    change: (segments: TranscriptSegment[]) => TranscriptSegment[] | null,
 ): Promise<TranscriptSegment[]> {
     return db.transaction(async (tx) => {
         await lockRecording(tx, userId, recordingId);
@@ -124,25 +175,10 @@ export async function saveTranscriptEdit(
         const rows = await tx
             .select()
             .from(transcriptions)
-            .where(
-                and(
-                    eq(transcriptions.recordingId, recordingId),
-                    eq(transcriptions.userId, userId),
-                    inArray(transcriptions.source, ["riffado", "mixed"]),
-                ),
-            );
-        const edited = rows.find((row) => row.source === "mixed");
-        const base = edited ?? rows.find((row) => row.source === "riffado");
-        const segments = decryptJsonField<TranscriptSegment[]>(base?.segments);
-        if (!base || !segments) {
-            throw new AppError(
-                ErrorCode.NOT_FOUND,
-                "This transcript has no speaker segments. Transcribe it again.",
-                404,
-            );
-        }
+            .where(editableRows(userId, recordingId));
+        const { edited, base, segments } = pickEditable(rows);
 
-        const next = applyTranscriptEdit(segments, edit);
+        const next = change(segments);
         if (!next) {
             throw new AppError(
                 ErrorCode.INVALID_INPUT,
@@ -181,4 +217,15 @@ export async function saveTranscriptEdit(
         await touchRecording(tx, userId, recordingId);
         return next;
     });
+}
+
+/** Save one hand edit. Returns the edited segments. */
+export function saveTranscriptEdit(
+    userId: string,
+    recordingId: string,
+    edit: TranscriptEdit,
+): Promise<TranscriptSegment[]> {
+    return updateEditedTranscript(userId, recordingId, (segments) =>
+        applyTranscriptEdit(segments, edit),
+    );
 }

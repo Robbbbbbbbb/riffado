@@ -16,13 +16,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmDialogProvider } from "@/components/confirm-dialog";
-import { parseTranscript } from "@/components/recording/recording-transcript";
 import { RecordingView } from "@/components/recording/recording-view";
 import type {
     RecordingTranscript,
     TranscriptionProviderState,
 } from "@/components/recording/types";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { parseTranscript } from "@/lib/transcription/parse-transcript";
 import type { Recording } from "@/types/recording";
 
 const SUMMARY = {

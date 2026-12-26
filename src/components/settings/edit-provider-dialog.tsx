@@ -306,10 +306,12 @@ export function EditProviderDialog({
 
                     <TranscriptionModelPicker
                         preset={findPreset(name)}
+                        providerId={provider.id}
                         apiKey={apiKey}
                         baseUrl={baseUrl}
                         value={model}
                         onChange={setModel}
+                        transcribes={useTranscription}
                         disabled={saving}
                     />
 

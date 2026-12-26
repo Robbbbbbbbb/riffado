@@ -16,14 +16,18 @@ import { resolvePrimaryTranscript } from "@/lib/v1/serialize";
 
 interface RecordingDetailPageProps {
     params: Promise<{ id: string }>;
+    /** `t` starts playback that many seconds in (Ask citations). */
+    searchParams: Promise<{ t?: string }>;
 }
 
 export default async function RecordingDetailPage({
     params,
+    searchParams,
 }: RecordingDetailPageProps) {
     // Check authentication server-side
     const session = await requireAuth();
     const { id } = await params;
+    const startAt = Number((await searchParams).t);
 
     // Fetch recording from database
     const [recording] = await db
@@ -129,6 +133,7 @@ export default async function RecordingDetailPage({
 
     return (
         <RecordingWorkstation
+            startAt={startAt >= 0 ? startAt : undefined}
             recording={{
                 ...recording,
                 filename: decryptText(recording.filename),

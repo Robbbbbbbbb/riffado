@@ -24,6 +24,7 @@ import {
 import { flushSync } from "react-dom";
 import { AppVersionLine } from "@/components/app-links";
 import {
+    AskNavItem,
     LibraryNavItem,
     RecordersSection,
 } from "@/components/dashboard/library-sidebar";
@@ -354,6 +355,7 @@ export function PhoneDrawer({
                                         close();
                                     }}
                                 />
+                                <AskNavItem variant="drawer" />
                             </nav>
 
                             <RecordersSection

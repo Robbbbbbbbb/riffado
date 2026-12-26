@@ -3,7 +3,8 @@ import type { TranscriptSegment, TranscriptWord } from "@/types/transcription";
 // Past this the changed stretch is re-timed evenly instead of matched.
 const MAX_MATCH_CELLS = 4_000_000;
 
-const normalize = (word: string) =>
+/** A word without case or punctuation, for comparing. */
+export const normalizeWord = (word: string) =>
     word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") || word;
 
 /** For each new token, the index of the old word it keeps, or -1. */
@@ -101,8 +102,8 @@ export function retimeBlock(
                   })),
     );
     const matches = matchWords(
-        old.map((w) => normalize(w.word)),
-        tokens.map(normalize),
+        old.map((w) => normalizeWord(w.word)),
+        tokens.map(normalizeWord),
     );
 
     const words: TranscriptWord[] = [];

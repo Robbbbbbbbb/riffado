@@ -51,3 +51,14 @@ export type TranscriptEdit =
           expected: string;
           text: string;
       };
+
+/** One correction the transcript check made. */
+export type TranscriptFix =
+    | {
+          kind: "speaker";
+          time: number;
+          text: string;
+          from: string;
+          to: string;
+      }
+    | { kind: "text"; time: number; from: string; to: string };

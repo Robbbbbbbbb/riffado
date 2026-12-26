@@ -36,6 +36,11 @@ export function ApiKeysSection() {
     const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [mcpUrl, setMcpUrl] = useState("/api/mcp");
+
+    useEffect(() => {
+        setMcpUrl(`${window.location.origin}/api/mcp`);
+    }, []);
 
     const refreshApiKeys = useCallback(async () => {
         try {
@@ -100,6 +105,11 @@ export function ApiKeysSection() {
                 </Button>
             }
         >
+            <p className="pb-3 text-small text-subtle">
+                AI agents can search and read your transcripts over MCP at{" "}
+                <code className="font-mono text-foreground">{mcpUrl}</code>.
+                Give them a key as a Bearer token.
+            </p>
             {isLoading ? (
                 <SettingsRowsSkeleton rows={2} />
             ) : apiKeys.length === 0 ? (

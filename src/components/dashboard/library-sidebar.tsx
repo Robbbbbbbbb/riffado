@@ -1,6 +1,13 @@
 "use client";
 
-import { Search, Settings, TextAlignStart, X } from "lucide-react";
+import {
+    MessageCircle,
+    Search,
+    Settings,
+    TextAlignStart,
+    X,
+} from "lucide-react";
+import Link from "next/link";
 import type * as React from "react";
 import { useId } from "react";
 import { UserMenu } from "@/components/dashboard/user-menu";
@@ -101,6 +108,28 @@ export function LibraryNavItem({
                 </span>
             ) : null}
         </button>
+    );
+}
+
+/** The way into the chat over all recordings. */
+export function AskNavItem({ variant }: { variant: LibraryNavVariant }) {
+    const s = navStyles[variant];
+    return (
+        <Link
+            href="/ask"
+            className={cn(
+                "squircle flex items-center rounded-[var(--radius-control)] outline-none select-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                s.item,
+            )}
+        >
+            <MessageCircle
+                className="size-4.5 shrink-0 text-foreground"
+                aria-hidden="true"
+            />
+            <span className={cn("flex-1 font-medium text-strong", s.label)}>
+                Ask
+            </span>
+        </Link>
     );
 }
 
@@ -265,6 +294,7 @@ export function LibrarySidebar({
                         onClick={onShowLibrary}
                         variant="sidebar"
                     />
+                    <AskNavItem variant="sidebar" />
                 </nav>
 
                 <RecordersSection

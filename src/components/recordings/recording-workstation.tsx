@@ -22,6 +22,8 @@ interface RecordingWorkstationProps extends PlayerPreferences {
     deviceName: string | null;
     /** Picks the bug-report channels in the about links. Server-supplied. */
     isHosted: boolean;
+    /** Seconds to start playing from. */
+    startAt?: number;
 }
 
 /**
@@ -36,6 +38,7 @@ export function RecordingWorkstation({
     transcripts,
     deviceName,
     isHosted,
+    startAt,
     initialPlaybackSpeed,
     initialVolume,
     initialAutoPlayNext,
@@ -123,6 +126,7 @@ export function RecordingWorkstation({
         <div className="flex h-dvh flex-col">
             <RecordingView
                 recording={displayRecording}
+                startAt={startAt}
                 deviceName={deviceName}
                 transcripts={transcripts}
                 isTranscribing={isTranscribing}

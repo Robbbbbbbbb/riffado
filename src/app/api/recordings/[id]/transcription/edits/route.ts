@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireApiSession } from "@/lib/auth-server";
-import { isHostedLockedOut } from "@/lib/entitlements";
 import { AppError, apiHandler, ErrorCode } from "@/lib/errors";
+import { requireEditor } from "@/lib/transcription/require-editor";
 import {
     revertTranscriptEdits,
     saveTranscriptEdit,
@@ -40,18 +39,6 @@ const editSchema = z.discriminatedUnion("action", [
         text: blockText.trim().min(1),
     }),
 ]);
-
-async function requireEditor(request: Request): Promise<string> {
-    const session = await requireApiSession(request);
-    if (await isHostedLockedOut(session.user.id)) {
-        throw new AppError(
-            ErrorCode.ACCOUNT_LOCKED,
-            "Your hosted plan has lapsed. Subscribe to resume editing, or export your data.",
-            403,
-        );
-    }
-    return session.user.id;
-}
 
 /** Edit a block's text, rename a speaker, or move a block to another one. */
 export const POST = apiHandler<IdContext>(async (request, context) => {

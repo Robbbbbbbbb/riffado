@@ -17,6 +17,10 @@ import {
     SpeakerMenu,
     SpeakerPanel,
 } from "@/components/recording/speaker-controls";
+import {
+    type TranscriptCheck,
+    TranscriptCheckPanel,
+} from "@/components/recording/transcript-check-panel";
 import type {
     RecordingTranscript,
     TranscriptionProviderState,
@@ -26,6 +30,10 @@ import { FilterGroup } from "@/components/ui/filter-group";
 import { StatusLine } from "@/components/ui/status-dot";
 import { formatStamp } from "@/lib/format-duration";
 import {
+    parseTranscript,
+    type TranscriptBlock,
+} from "@/lib/transcription/parse-transcript";
+import {
     groupTurns,
     listSpeakers,
     type SpeakerTurn,
@@ -33,67 +41,9 @@ import {
 import { cn } from "@/lib/utils";
 import type { TranscriptEdit, TranscriptSegment } from "@/types/transcription";
 
-/** One block of transcript: optional timestamp, optional speaker label, text. */
-export interface TranscriptBlock {
-    time: string | null;
-    speaker: string | null;
-    text: string;
-}
-
-const TIMESTAMP_RE = /^\[(\d{1,2}(?::\d{2}){1,2})\]\s*(.*)$/;
 // Only the diarization labels this app emits: `SPEAKER_00` (WhisperX),
 // `Speaker 1` (Plaud) and the `UNKNOWN` fallback. A generic `Word:`
 // pattern would misread lines like `Question: ...` as speaker turns.
-const SPEAKER_RE = /^(SPEAKER_\w+|Speaker\s+\w+|UNKNOWN):\s*(.*)$/;
-const SPEAKER_HEADER_RE = /^(Speaker\s+\w+(?:\s+·\s+Part\s+\d+)?)$/;
-
-/**
- * Split a stored transcript into readable blocks. Understands the
- * formats Riffado writes: `[mm:ss] text` lines, `[mm:ss] Speaker 1`
- * headers followed by their text, `SPEAKER_00: text` turns, and plain
- * text (one block per line).
- */
-export function parseTranscript(text: string): TranscriptBlock[] {
-    const blocks: TranscriptBlock[] = [];
-    let continuing = false;
-    for (const raw of text.replace(/\r\n/g, "\n").split("\n")) {
-        const line = raw.trim();
-        if (!line) {
-            continuing = false;
-            continue;
-        }
-        const stamped = line.match(TIMESTAMP_RE);
-        const body = stamped ? stamped[2] : line;
-        const header = stamped ? body.match(SPEAKER_HEADER_RE) : null;
-        const labeled = body.match(SPEAKER_RE);
-
-        if (header) {
-            blocks.push({
-                time: stamped?.[1] ?? null,
-                speaker: header[1],
-                text: "",
-            });
-            continuing = true;
-        } else if (labeled) {
-            blocks.push({
-                time: stamped?.[1] ?? null,
-                speaker: labeled[1],
-                text: labeled[2],
-            });
-            continuing = true;
-        } else if (stamped) {
-            blocks.push({ time: stamped[1], speaker: null, text: body });
-            continuing = true;
-        } else if (continuing && blocks.length > 0) {
-            const last = blocks[blocks.length - 1];
-            last.text = last.text ? `${last.text} ${line}` : line;
-        } else {
-            blocks.push({ time: null, speaker: null, text: line });
-            continuing = false;
-        }
-    }
-    return blocks;
-}
 
 /** Seconds for a transcript stamp (`mm:ss` or `h:mm:ss`). */
 export function timestampSeconds(stamp: string): number {
@@ -178,7 +128,10 @@ interface Props extends TranscribeOptions {
     transcripts: RecordingTranscript[];
     active: RecordingTranscript | undefined;
     onSelectSource: (source: string) => void;
-    /** Timed segments of the active transcript; makes its words clickable. */
+    /**
+     * Timed segments of the active transcript; makes its words clickable.
+     * Null means it has none, undefined that that isn't known.
+     */
     segments?: TranscriptSegment[] | null;
     /** Seeks the player to `seconds` and plays from there. */
     onPlayFrom?: (seconds: number) => void;
@@ -188,6 +141,8 @@ interface Props extends TranscribeOptions {
     editor?: TextEditing;
     /** Discards the edited copy. */
     onRevert?: () => void;
+    /** Model-assisted correction of the edited copy. */
+    check?: TranscriptCheck;
 }
 
 /** State of the block editor, owned by the reader. */
@@ -210,6 +165,7 @@ export function RecordingTranscriptTab({
     onEditSpeakers,
     editor,
     onRevert,
+    check,
     ...transcribe
 }: Props) {
     if (
@@ -235,6 +191,12 @@ export function RecordingTranscriptTab({
             ? onEditSpeakers
             : null;
     const speakers = segments ? listSpeakers(segments) : [];
+    const missing =
+        segments === null
+            ? "This transcript has no speaker labels or word timestamps, so speaker controls, editing and click-to-play are off. To get them, transcribe it again with a speech server that returns both, such as WhisperX, using a model with “diarize” in its name."
+            : segments && !segments.some((s) => s.words?.length)
+              ? "This transcript has no word timestamps, so clicking a word can't play it. Your speech server needs to return words with each segment, as WhisperX does."
+              : null;
     const facts = [
         active.language ? languageName(active.language) : null,
         `${words.toLocaleString("en")} ${words === 1 ? "word" : "words"}`,
@@ -260,6 +222,10 @@ export function RecordingTranscriptTab({
                 />
             ) : null}
 
+            {missing ? (
+                <p className="text-small text-muted-foreground">{missing}</p>
+            ) : null}
+
             {canEdit && onEditSpeakers ? (
                 <fieldset
                     className="min-w-0 disabled:opacity-50"
@@ -277,6 +243,10 @@ export function RecordingTranscriptTab({
                         onRetranscribe={transcribe.onTranscribe}
                     />
                 </fieldset>
+            ) : null}
+
+            {canEdit && check ? (
+                <TranscriptCheckPanel {...check} disabled={!editable} />
             ) : null}
 
             {/* biome-ignore lint/a11y/useKeyWithClickEvents: a pointer shortcut; keyboard users play each block from its timestamp button */}

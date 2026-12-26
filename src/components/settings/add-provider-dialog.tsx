@@ -302,6 +302,7 @@ export function AddProviderDialog({
                             baseUrl={baseUrl}
                             value={model}
                             onChange={setModel}
+                            transcribes={useTranscription}
                             disabled={saving}
                             error={errors.model}
                         />

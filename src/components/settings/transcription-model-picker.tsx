@@ -3,17 +3,10 @@
 /**
  * Model picker shared by the Add/Edit provider dialogs.
  *
- * Three modes:
- *   - Preset has `fetchAudioModels: true` (OpenRouter): live-fetch the
- *     audio-input model list from the provider's /v1/models endpoint via
- *     `POST /api/settings/ai/providers/models`. Debounced on apiKey change.
- *   - Preset has `knownTranscriptionModels`: render a dropdown from the
- *     hand-curated list shipped in `provider-presets.ts`.
- *   - Otherwise: plain freeform text input (LM Studio / Ollama / Custom).
- *
- * Both list modes include a final "Type a model name" option as an escape
- * hatch so users on a stale Riffado release can still type a model id we
- * haven't seeded yet.
+ * It asks the provider which models it serves (debounced on the address and
+ * key) and lists them. When that gives nothing, it falls back to the preset's
+ * `knownTranscriptionModels`, then to a freeform input. Lists always end with
+ * "Type a model name".
  */
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -29,63 +22,75 @@ import {
     SelectItem,
     SelectValue,
 } from "@/components/ui/select";
-import type { ProviderPreset } from "@/lib/ai/provider-presets";
+import { isLocalPreset, type ProviderPreset } from "@/lib/ai/provider-presets";
 import { getApiErrorMessage } from "@/lib/api-errors";
+import {
+    type ModelCapabilities,
+    transcriptionSupport,
+} from "@/lib/transcription/capabilities";
+import { cn } from "@/lib/utils";
 
 interface ModelOption {
     id: string;
     name: string;
+    capabilities?: ModelCapabilities;
 }
 
 const CUSTOM_SENTINEL = "__custom__";
 
 interface Props {
     preset: ProviderPreset | undefined;
+    /** A saved provider whose hidden key can be used to list models. */
+    providerId?: string;
     apiKey: string;
     baseUrl: string;
     value: string;
     onChange: (value: string) => void;
     disabled?: boolean;
+    /** Set when the model will transcribe, to say what it can't do. */
+    transcribes?: boolean;
     /** An error from saving that belongs to the model. */
     error?: string | null;
 }
 
 export function TranscriptionModelPicker({
     preset,
+    providerId,
     apiKey,
     baseUrl,
     value,
     onChange,
     disabled,
     error,
+    transcribes,
 }: Props) {
     const fieldId = useId();
-    // Live fetch for `fetchAudioModels: true` presets.
-    const [audioModels, setAudioModels] = useState<ModelOption[]>([]);
-    const [audioModelsLoading, setAudioModelsLoading] = useState(false);
-    const [audioModelsError, setAudioModelsError] = useState<string | null>(
-        null,
-    );
-    // Used to discard out-of-order audio-model fetches when the user
-    // toggles providers / edits the key faster than the network responds.
+    const [served, setServed] = useState<ModelOption[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [listError, setListError] = useState<string | null>(null);
+    // Discards out-of-order replies when the user edits the form faster
+    // than the network responds.
     const requestId = useRef(0);
+    const current = useRef({ value, onChange });
+    current.current = { value, onChange };
 
-    const shouldFetch =
-        preset?.fetchAudioModels === true && apiKey.trim().length > 0;
     const providerName = preset?.name ?? "";
+    const style = preset?.transcriptionStyle;
+    const audioOnly = preset?.fetchAudioModels === true;
+    const hasKey = apiKey.trim().length > 0 || providerId !== undefined;
+    // A server of your own may not check keys; a cloud service does.
+    const ownServer = isLocalPreset(providerName) || providerName === "Custom";
+    const shouldFetch =
+        style !== "gemini" &&
+        style !== "elevenlabs" &&
+        (ownServer ? baseUrl.trim().length > 0 : hasKey);
 
     useEffect(() => {
-        if (!shouldFetch) {
-            setAudioModels([]);
-            setAudioModelsError(null);
-            setAudioModelsLoading(false);
-            return;
-        }
-        // Debounce so we don't fire a request on every keystroke of the
-        // API key paste. 400ms feels responsive without being chatty.
         const reqId = ++requestId.current;
-        setAudioModelsLoading(true);
-        setAudioModelsError(null);
+        setServed([]);
+        setListError(null);
+        setLoading(shouldFetch);
+        if (!shouldFetch) return;
         const timer = setTimeout(async () => {
             try {
                 const res = await fetch("/api/settings/ai/providers/models", {
@@ -95,45 +100,45 @@ export function TranscriptionModelPicker({
                         provider: providerName,
                         apiKey,
                         baseUrl: baseUrl || null,
+                        providerId,
                     }),
                 });
                 if (reqId !== requestId.current) return;
                 if (!res.ok) {
-                    setAudioModels([]);
-                    setAudioModelsError(
-                        await getApiErrorMessage(
-                            res,
-                            "Couldn't load the models. Check the key, then try again",
-                        ),
+                    const message = await getApiErrorMessage(
+                        res,
+                        "Couldn't load the models",
                     );
+                    if (reqId === requestId.current) setListError(message);
                     return;
                 }
                 const data = (await res.json().catch(() => null)) as {
                     models?: ModelOption[];
                 } | null;
                 if (reqId !== requestId.current) return;
-                setAudioModels(data?.models ?? []);
+                const models = data?.models ?? [];
+                setServed(models);
+                if (models.length === 1 && !current.current.value) {
+                    current.current.onChange(models[0].id);
+                }
             } catch {
                 if (reqId !== requestId.current) return;
-                setAudioModelsError(
-                    `Couldn't reach ${providerName || "the provider"}. Check your connection, then try again`,
-                );
+                setListError("Couldn't load the models");
             } finally {
-                if (reqId === requestId.current) {
-                    setAudioModelsLoading(false);
-                }
+                if (reqId === requestId.current) setLoading(false);
             }
         }, 400);
         return () => clearTimeout(timer);
-    }, [shouldFetch, providerName, apiKey, baseUrl]);
+    }, [shouldFetch, providerName, apiKey, baseUrl, providerId]);
 
-    // Resolve which option list (if any) we should render.
-    const options: ModelOption[] = preset?.fetchAudioModels
-        ? audioModels
-        : (preset?.knownTranscriptionModels ?? []).map((id) => ({
-              id,
-              name: id,
-          }));
+    const known = preset?.knownTranscriptionModels ?? [];
+    // Known transcription models first, then the rest as sent.
+    const rank = (model: ModelOption) => (known.includes(model.id) ? 0 : 1);
+    const options: ModelOption[] = served.length
+        ? [...served].sort((a, b) => rank(a) - rank(b))
+        : audioOnly
+          ? []
+          : known.map((id) => ({ id, name: id }));
 
     const hasOptions = options.length > 0;
 
@@ -173,20 +178,32 @@ export function TranscriptionModelPicker({
     };
 
     let hint: string | undefined;
-    if (preset?.fetchAudioModels) {
-        if (audioModelsLoading) {
-            hint = "Loading the models that take audio…";
-        } else if (hasOptions) {
-            hint =
-                "Only models that take audio are listed. They transcribe mp3 and wav recordings";
-        } else {
-            hint = "Paste your key to see the models that take audio";
-        }
+    if (loading) {
+        hint = "Looking for models…";
+    } else if (audioOnly) {
+        hint = served.length
+            ? "Only models that take audio are listed. They transcribe mp3 and wav recordings"
+            : "Paste your key to see the models that take audio";
+    } else if (listError) {
+        hint = `${listError.replace(/\.$/, "")}. You can type the model name`;
+    } else if (served.length) {
+        hint = `${served.length} ${served.length === 1 ? "model" : "models"} found on this service`;
     }
 
-    const fieldError = error || audioModelsError || undefined;
+    // Elsewhere a failed lookup only means typing the name, so it's a hint.
+    const fieldError = error || (audioOnly ? listError : null) || undefined;
 
-    return (
+    // A server with one model uses it whatever name it is sent.
+    const declared = (
+        served.find((m) => m.id === value) ??
+        (served.length === 1 ? served[0] : undefined)
+    )?.capabilities;
+    const support =
+        transcribes && preset && value && !loading
+            ? transcriptionSupport(preset, value, declared)
+            : null;
+
+    const field = (
         <Field label="Model" id={fieldId} error={fieldError} hint={hint}>
             {hasOptions && !useCustom ? (
                 <Select
@@ -247,5 +264,25 @@ export function TranscriptionModelPicker({
                 </div>
             )}
         </Field>
+    );
+
+    return (
+        <div className="flex flex-col gap-2">
+            {field}
+            {support ? (
+                <output
+                    className={cn(
+                        "flex flex-col gap-1 text-small",
+                        support.status === "partial"
+                            ? "text-strong"
+                            : "text-muted-foreground",
+                    )}
+                >
+                    {support.notes.map((note) => (
+                        <span key={note}>{note}</span>
+                    ))}
+                </output>
+            ) : null}
+        </div>
     );
 }

@@ -1,21 +1,14 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { OpenAI } from "openai";
 import { db } from "@/db";
-import {
-    apiCredentials,
-    recordings,
-    transcriptions,
-    userSettings,
-} from "@/db/schema";
+import { recordings, transcriptions, userSettings } from "@/db/schema";
 import { buildChatCompletionParams } from "@/lib/ai/chat-completion-params";
-import { supportsEnhancement } from "@/lib/ai/provider-presets";
+import { getEnhancementClient } from "@/lib/ai/enhancement-client";
 import {
     getAiOutputLanguageDirective,
     getDefaultSummaryPromptConfig,
     getSummaryPromptById,
     type SummaryPromptConfiguration,
 } from "@/lib/ai/summary-presets";
-import { decrypt } from "@/lib/encryption";
 import { decryptJsonField, decryptText } from "@/lib/encryption/fields";
 import { AppError, ErrorCode } from "@/lib/errors";
 import { captureServerEvent } from "@/lib/posthog-server";
@@ -168,54 +161,7 @@ export async function generateSummaryForRecording(
         }
     }
 
-    // Credentials: prefer the user's enhancement-default provider, fall
-    // back to any configured one. Transcription-only providers are skipped
-    // in both picks: a stored enhancement default can predate that
-    // restriction.
-    const userCredentials = await db
-        .select()
-        .from(apiCredentials)
-        .where(eq(apiCredentials.userId, userId))
-        .orderBy(apiCredentials.createdAt);
-
-    const credentials =
-        userCredentials.find(
-            (row) =>
-                row.isDefaultEnhancement && supportsEnhancement(row.provider),
-        ) ?? userCredentials.find((row) => supportsEnhancement(row.provider));
-
-    if (!credentials) {
-        throw new AppError(
-            ErrorCode.AI_PROVIDER_NOT_CONFIGURED,
-            "No AI provider configured",
-            400,
-        );
-    }
-
-    const apiKey = decrypt(credentials.apiKey);
-
-    const openai = new OpenAI({
-        apiKey,
-        baseURL: credentials.baseUrl || undefined,
-    });
-
-    // The configured "default model" on apiCredentials can be a Whisper
-    // (transcription-only) id when the user only set up a transcription
-    // provider. Pick a sane lightweight chat model per provider in that
-    // case so summarization still works.
-    let model = credentials.defaultModel || "gpt-4o-mini";
-    if (model.includes("whisper")) {
-        const baseUrl = credentials.baseUrl || "";
-        if (baseUrl.includes("groq")) {
-            model = "llama-3.1-8b-instant";
-        } else if (baseUrl.includes("together")) {
-            model = "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo";
-        } else if (baseUrl.includes("openrouter")) {
-            model = "openai/gpt-4o-mini";
-        } else {
-            model = "gpt-4o-mini";
-        }
-    }
+    const { openai, model, credentials } = await getEnhancementClient(userId);
 
     // Decrypt the transcript before sending it to the LLM. Plaintext is
     // the LLM's input contract; ciphertext lives only in the DB.

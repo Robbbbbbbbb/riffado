@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import type * as React from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -38,7 +39,11 @@ import { toast } from "@/lib/toast";
 import { formatSegments } from "@/lib/transcription/segments-view";
 import { cn } from "@/lib/utils";
 import type { Recording } from "@/types/recording";
-import type { TranscriptEdit, TranscriptSegment } from "@/types/transcription";
+import type {
+    TranscriptEdit,
+    TranscriptFix,
+    TranscriptSegment,
+} from "@/types/transcription";
 
 type Tab = "overview" | "transcript";
 
@@ -67,6 +72,8 @@ interface RecordingViewProps {
     /** Refresh after a browser-side transcription or an edit is saved. */
     onTranscribeComplete: () => void;
     onRenamed?: (filename: string) => void;
+    /** Seconds to start playing from, with the transcript open. */
+    startAt?: number;
     /** Deletes the recording; throw to keep the confirm dialog open. */
     onDelete: () => Promise<void>;
     /** Back link. Phones always show it; desktop only with `showOnDesktop`. */
@@ -111,6 +118,7 @@ export function RecordingView({
     onTranscribe,
     onTranscribeComplete,
     onRenamed,
+    startAt,
     onDelete,
     back,
     summaryProviderState,
@@ -154,6 +162,12 @@ export function RecordingView({
           ]
         : serverTranscripts;
     const [editing, setEditing] = useState<number | null>(null);
+    const [checked, setChecked] = useState<{
+        recordingId: string;
+        running: boolean;
+        changes: TranscriptFix[] | null;
+    } | null>(null);
+    const check = checked?.recordingId === recording.id ? checked : null;
     const active =
         transcripts.find((t) => t.source === activeSource) ?? transcripts[0];
     const hasTranscript = Boolean(active?.text);
@@ -191,6 +205,7 @@ export function RecordingView({
         setActiveSource(undefined);
         setLocal(null);
         setEditing(null);
+        setChecked(null);
         await run();
     };
     const startTranscription = (numSpeakers?: number) =>
@@ -222,6 +237,36 @@ export function RecordingView({
         }
     };
 
+    const runCheck = async () => {
+        const recordingId = recording.id;
+        setChecked({ recordingId, running: true, changes: null });
+        let changes: TranscriptFix[] | null = null;
+        try {
+            const response = await fetch(
+                `/api/recordings/${recordingId}/transcription/check`,
+                { method: "POST" },
+            );
+            if (response.ok) {
+                const result = (await response.json()) as {
+                    segments: TranscriptSegment[];
+                    changes: TranscriptFix[];
+                };
+                changes = result.changes;
+                if (changes.length > 0) {
+                    keepLocal(result.segments);
+                    onTranscribeComplete();
+                }
+            } else {
+                toast.error(
+                    await getApiErrorMessage(response, "Could not check"),
+                );
+            }
+        } catch {
+            toast.error("Could not check");
+        }
+        setChecked({ recordingId, running: false, changes });
+    };
+
     const revert = () =>
         void confirm({
             title: "Revert to the original transcript?",
@@ -236,6 +281,7 @@ export function RecordingView({
                     );
                 }
                 keepLocal(null);
+                setChecked(null);
                 onTranscribeComplete();
             },
         });
@@ -265,7 +311,10 @@ export function RecordingView({
 
     const defaultTab: Tab =
         recording.hasSummary && hasTranscript ? "overview" : "transcript";
-    const [tab, setTab] = useState<Tab>(defaultTab);
+    // A cited moment opens on the transcript it points into.
+    const [tab, setTab] = useState<Tab>(
+        startAt === undefined ? defaultTab : "transcript",
+    );
     const [renaming, setRenaming] = useState(false);
     const [shownId, setShownId] = useState(recording.id);
     if (shownId !== recording.id) {
@@ -316,6 +365,9 @@ export function RecordingView({
 
     const playerRef = useRef<RecordingPlayerHandle>(null);
     const playFrom = (seconds: number) => playerRef.current?.playFrom(seconds);
+    useEffect(() => {
+        if (startAt !== undefined) playerRef.current?.playFrom(startAt);
+    }, [startAt]);
 
     const tabListRef = useRef<HTMLDivElement>(null);
     const indicatorRef = useRef<HTMLSpanElement>(null);
@@ -425,6 +477,14 @@ export function RecordingView({
                                 durationMs={recording.duration}
                                 deviceName={deviceName ?? null}
                             />
+                            {hasTranscript ? (
+                                <Link
+                                    href={`/ask?recording=${recording.id}`}
+                                    className="self-start text-ui text-subtle underline underline-offset-4 hover:text-foreground"
+                                >
+                                    Ask about this recording
+                                </Link>
+                            ) : null}
                         </header>
 
                         <TabsPrimitive.Root
@@ -478,7 +538,7 @@ export function RecordingView({
                                     onPlayFrom={playFrom}
                                     segments={
                                         active?.source === "plaud"
-                                            ? null
+                                            ? undefined
                                             : segments
                                     }
                                     onEditSpeakers={(edit) =>
@@ -495,6 +555,12 @@ export function RecordingView({
                                         },
                                     }}
                                     onRevert={revert}
+                                    check={{
+                                        running: check?.running ?? false,
+                                        changes: check?.changes ?? null,
+                                        onRun: () => void runCheck(),
+                                        onDismiss: () => setChecked(null),
+                                    }}
                                     {...transcribe}
                                 />
                             </TabsPrimitive.Content>

@@ -3,7 +3,7 @@ import type { TranscriptSegment } from "@/types/transcription";
 
 /**
  * Speaker segments for one of a recording's transcripts (the user's own or
- * the edited copy), or null when there are none. A new `text` (re-transcribe,
+ * the edited copy): null when it has none, undefined while unknown. A new `text` (re-transcribe,
  * speaker edit) reloads, keeping the old segments meanwhile; no text means no
  * request.
  */
@@ -11,7 +11,7 @@ export function useTranscriptSegments(
     recordingId: string,
     text: string | undefined,
     source: "riffado" | "mixed" = "riffado",
-): TranscriptSegment[] | null {
+): TranscriptSegment[] | null | undefined {
     const [loaded, setLoaded] = useState<{
         recordingId: string;
         source: string;
@@ -48,5 +48,5 @@ export function useTranscriptSegments(
         loaded?.recordingId === recordingId &&
         loaded.source === source
         ? loaded.segments
-        : null;
+        : undefined;
 }
