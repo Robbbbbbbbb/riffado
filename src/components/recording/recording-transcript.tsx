@@ -7,6 +7,7 @@ import {
     browserPhaseLabel,
     TranscribeInBrowserButton,
 } from "@/components/dashboard/transcribe-in-browser-button";
+import { BlockEditor } from "@/components/recording/block-editor";
 import {
     countWords,
     languageName,
@@ -30,7 +31,7 @@ import {
     type SpeakerTurn,
 } from "@/lib/transcription/segments-view";
 import { cn } from "@/lib/utils";
-import type { SpeakerEdit, TranscriptSegment } from "@/types/transcription";
+import type { TranscriptEdit, TranscriptSegment } from "@/types/transcription";
 
 /** One block of transcript: optional timestamp, optional speaker label, text. */
 export interface TranscriptBlock {
@@ -182,7 +183,21 @@ interface Props extends TranscribeOptions {
     /** Seeks the player to `seconds` and plays from there. */
     onPlayFrom?: (seconds: number) => void;
     /** Saves a rename or reassignment; speaker controls need it. */
-    onEditSpeakers?: (edit: SpeakerEdit) => void;
+    onEditSpeakers?: (edit: TranscriptEdit) => void;
+    /** Text editing; needs `recordingId`. */
+    editor?: TextEditing;
+    /** Discards the edited copy. */
+    onRevert?: () => void;
+}
+
+/** State of the block editor, owned by the reader. */
+export interface TextEditing {
+    recordingId: string;
+    /** Start index of the block being edited, or null. */
+    editing: number | null;
+    onEdit: (start: number) => void;
+    onSaved: (segments: TranscriptSegment[]) => void;
+    onClose: (changed: boolean) => void;
 }
 
 /** Transcript tab: readable blocks with timestamps, or the way to get one. */
@@ -193,6 +208,8 @@ export function RecordingTranscriptTab({
     segments,
     onPlayFrom,
     onEditSpeakers,
+    editor,
+    onRevert,
     ...transcribe
 }: Props) {
     if (
@@ -210,11 +227,11 @@ export function RecordingTranscriptTab({
     const hasTimes = blocks.some((b) => b.time !== null);
     const words = blocks.reduce((sum, b) => sum + countWords(b.text), 0);
     // Once an edited copy exists, the original is read-only.
+    const edited = transcripts.some((t) => t.source === "mixed");
+    const canEdit = turns !== null && (active.source === "mixed" || !edited);
+    // Speaker changes would move the block out from under an open editor.
     const editable =
-        turns &&
-        onEditSpeakers &&
-        (active.source === "mixed" ||
-            !transcripts.some((t) => t.source === "mixed"))
+        canEdit && onEditSpeakers && editor?.editing == null
             ? onEditSpeakers
             : null;
     const speakers = segments ? listSpeakers(segments) : [];
@@ -235,19 +252,31 @@ export function RecordingTranscriptTab({
                     onValueChange={onSelectSource}
                     options={transcripts.map((t) => ({
                         value: t.source,
-                        label: transcriptSourceLabel(t.source),
+                        label:
+                            edited && t.source === "riffado"
+                                ? "Original"
+                                : transcriptSourceLabel(t.source),
                     }))}
                 />
             ) : null}
 
-            {editable ? (
-                <SpeakerPanel
-                    speakers={speakers}
-                    onRename={(speaker, name) =>
-                        editable({ action: "rename", speaker, name })
-                    }
-                    onRetranscribe={transcribe.onTranscribe}
-                />
+            {canEdit && onEditSpeakers ? (
+                <fieldset
+                    className="min-w-0 disabled:opacity-50"
+                    disabled={!editable}
+                >
+                    <SpeakerPanel
+                        speakers={speakers}
+                        onRename={(speaker, name) =>
+                            onEditSpeakers({
+                                action: "rename",
+                                speaker,
+                                name,
+                            })
+                        }
+                        onRetranscribe={transcribe.onTranscribe}
+                    />
+                </fieldset>
             ) : null}
 
             {/* biome-ignore lint/a11y/useKeyWithClickEvents: a pointer shortcut; keyboard users play each block from its timestamp button */}
@@ -262,57 +291,111 @@ export function RecordingTranscriptTab({
                     onPlayFrom?.(Number(word.getAttribute("data-start")));
                 }}
             >
-                {blocks.map((block, i) => (
-                    <li
-                        // biome-ignore lint/suspicious/noArrayIndexKey: blocks are re-parsed from the text on every render and never reordered
-                        key={i}
-                        className="flex gap-3 sm:gap-5"
-                    >
-                        {hasTimes ? (
-                            <div className="w-11 shrink-0 sm:w-13">
-                                {block.time ? (
-                                    <TimestampButton
-                                        time={block.time}
-                                        onPlayFrom={onPlayFrom}
-                                    />
-                                ) : null}
-                            </div>
-                        ) : null}
-                        <div className="flex min-w-0 flex-1 flex-col gap-1">
-                            {block.speaker && editable && turns ? (
-                                <SpeakerMenu
-                                    speaker={block.speaker}
-                                    speakers={speakers}
-                                    onReassign={(name) =>
-                                        editable({
-                                            action: "reassign",
-                                            start: segments?.indexOf(
-                                                turns[i].segments[0],
-                                            ) as number,
+                {blocks.map((block, i) => {
+                    const start = turns
+                        ? (segments?.indexOf(turns[i].segments[0]) ?? -1)
+                        : -1;
+                    const isEditing =
+                        canEdit && editor != null && editor.editing === start;
+                    return (
+                        <li
+                            // biome-ignore lint/suspicious/noArrayIndexKey: blocks are re-parsed from the text on every render and never reordered
+                            key={i}
+                            className="flex gap-3 sm:gap-5"
+                        >
+                            {hasTimes ? (
+                                <div className="w-11 shrink-0 sm:w-13">
+                                    {block.time ? (
+                                        <TimestampButton
+                                            time={block.time}
+                                            onPlayFrom={onPlayFrom}
+                                        />
+                                    ) : null}
+                                </div>
+                            ) : null}
+                            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                <div className="flex flex-wrap items-center gap-x-2">
+                                    {block.speaker && editable && turns ? (
+                                        <SpeakerMenu
+                                            speaker={block.speaker}
+                                            speakers={speakers}
+                                            onReassign={(name) =>
+                                                editable({
+                                                    action: "reassign",
+                                                    start,
+                                                    count: turns[i].segments
+                                                        .length,
+                                                    speaker: turns[i].speaker,
+                                                    name,
+                                                })
+                                            }
+                                        />
+                                    ) : block.speaker ? (
+                                        <span className="pt-1.5 text-small font-semibold text-strong">
+                                            {block.speaker}
+                                        </span>
+                                    ) : null}
+                                    {canEdit && editor?.editing == null ? (
+                                        <Button
+                                            variant="link"
+                                            size="compact"
+                                            className="h-auto px-1 pt-1.5 text-muted-foreground underline hover:text-strong"
+                                            aria-label={`Edit text at ${block.time}`}
+                                            onClick={() =>
+                                                editor?.onEdit(start)
+                                            }
+                                        >
+                                            Edit
+                                        </Button>
+                                    ) : null}
+                                </div>
+                                {isEditing && turns ? (
+                                    <BlockEditor
+                                        recordingId={editor.recordingId}
+                                        block={{
+                                            start,
                                             count: turns[i].segments.length,
                                             speaker: turns[i].speaker,
-                                            name,
-                                        })
-                                    }
-                                />
-                            ) : block.speaker ? (
-                                <span className="pt-1.5 text-small font-semibold text-strong">
-                                    {block.speaker}
-                                </span>
-                            ) : null}
-                            {block.text ? (
-                                <p className="text-transcript text-foreground">
-                                    {turns && onPlayFrom ? (
-                                        <TimedWords turn={turns[i]} />
-                                    ) : (
-                                        block.text
-                                    )}
-                                </p>
-                            ) : null}
-                        </div>
-                    </li>
-                ))}
+                                            text: block.text,
+                                        }}
+                                        onSaved={editor.onSaved}
+                                        onClose={editor.onClose}
+                                    />
+                                ) : block.text ? (
+                                    <p
+                                        className="text-transcript text-foreground"
+                                        onDoubleClick={() => {
+                                            if (
+                                                canEdit &&
+                                                editor?.editing == null
+                                            ) {
+                                                editor?.onEdit(start);
+                                            }
+                                        }}
+                                    >
+                                        {turns && onPlayFrom ? (
+                                            <TimedWords turn={turns[i]} />
+                                        ) : (
+                                            block.text
+                                        )}
+                                    </p>
+                                ) : null}
+                            </div>
+                        </li>
+                    );
+                })}
             </ol>
+            {edited && active.source === "mixed" && onRevert ? (
+                <Button
+                    variant="link"
+                    size="compact"
+                    className="self-start px-0 text-muted-foreground underline hover:text-strong"
+                    disabled={editor?.editing != null}
+                    onClick={onRevert}
+                >
+                    Revert to original
+                </Button>
+            ) : null}
 
             <p className="border-t border-border pt-4 text-small text-muted-foreground">
                 {facts.join(" · ")}

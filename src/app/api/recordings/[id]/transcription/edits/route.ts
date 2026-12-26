@@ -3,7 +3,10 @@ import { z } from "zod";
 import { requireApiSession } from "@/lib/auth-server";
 import { isHostedLockedOut } from "@/lib/entitlements";
 import { AppError, apiHandler, ErrorCode } from "@/lib/errors";
-import { saveSpeakerEdit } from "@/lib/transcription/speaker-edits";
+import {
+    revertTranscriptEdits,
+    saveTranscriptEdit,
+} from "@/lib/transcription/transcript-edits";
 
 type IdContext = { params: Promise<{ id: string }> };
 
@@ -15,23 +18,31 @@ const name = z
     .min(1)
     .max(60)
     .regex(/^[^\r\n]+$/);
+const start = z.number().int().min(0);
+const count = z.number().int().min(1);
+const blockText = z.string().max(100_000);
 
 const editSchema = z.discriminatedUnion("action", [
     z.object({ action: z.literal("rename"), speaker, name }),
     z.object({
         action: z.literal("reassign"),
-        start: z.number().int().min(0),
-        count: z.number().int().min(1),
+        start,
+        count,
         speaker,
         name,
     }),
+    z.object({
+        action: z.literal("text"),
+        start,
+        count,
+        speaker,
+        expected: blockText,
+        text: blockText.trim().min(1),
+    }),
 ]);
 
-/** Rename a speaker, or move a block of the transcript to another one. */
-export const POST = apiHandler<IdContext>(async (request, context) => {
+async function requireEditor(request: Request): Promise<string> {
     const session = await requireApiSession(request);
-    const { id } = await (context as IdContext).params;
-
     if (await isHostedLockedOut(session.user.id)) {
         throw new AppError(
             ErrorCode.ACCOUNT_LOCKED,
@@ -39,16 +50,32 @@ export const POST = apiHandler<IdContext>(async (request, context) => {
             403,
         );
     }
+    return session.user.id;
+}
+
+/** Edit a block's text, rename a speaker, or move a block to another one. */
+export const POST = apiHandler<IdContext>(async (request, context) => {
+    const userId = await requireEditor(request);
+    const { id } = await (context as IdContext).params;
 
     const edit = editSchema.safeParse(await request.json().catch(() => null));
     if (!edit.success) {
         throw new AppError(
             ErrorCode.INVALID_INPUT,
-            "Speaker names must be 1 to 60 characters on one line",
+            "Blocks can't be empty, and speaker names must be 1 to 60 characters",
             400,
         );
     }
 
-    await saveSpeakerEdit(session.user.id, id, edit.data);
+    const segments = await saveTranscriptEdit(userId, id, edit.data);
+    return NextResponse.json({ segments });
+});
+
+/** Discard every edit and go back to the original transcript. */
+export const DELETE = apiHandler<IdContext>(async (request, context) => {
+    const userId = await requireEditor(request);
+    const { id } = await (context as IdContext).params;
+
+    await revertTranscriptEdits(userId, id);
     return NextResponse.json({ success: true });
 });

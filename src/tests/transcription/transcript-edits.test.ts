@@ -7,11 +7,12 @@ vi.mock("@/lib/errors", () => ({ AppError: Error, ErrorCode: {} }));
 import { splitTranscripts } from "@/lib/export/split-transcripts";
 import { buildTranscriptionParams } from "@/lib/transcription/format";
 import { resolvePrimaryTranscript } from "@/lib/transcription/primary-transcript";
+import { retimeBlock } from "@/lib/transcription/retime";
 import {
     formatSegments,
     listSpeakers,
 } from "@/lib/transcription/segments-view";
-import { applySpeakerEdit } from "@/lib/transcription/speaker-edits";
+import { applyTranscriptEdit } from "@/lib/transcription/transcript-edits";
 import type { TranscriptSegment } from "@/types/transcription";
 
 const segments: TranscriptSegment[] = [
@@ -20,9 +21,9 @@ const segments: TranscriptSegment[] = [
     { speaker: "Speaker 1", start: 65, end: 66, text: "Bye." },
 ];
 
-describe("speaker edits", () => {
+describe("transcript edits", () => {
     it("renames a speaker everywhere without touching the input", () => {
-        const next = applySpeakerEdit(segments, {
+        const next = applyTranscriptEdit(segments, {
             action: "rename",
             speaker: "Speaker 1",
             name: "Jean",
@@ -37,7 +38,7 @@ describe("speaker edits", () => {
     });
 
     it("moves one block and rewrites the transcript text", () => {
-        const next = applySpeakerEdit(segments, {
+        const next = applyTranscriptEdit(segments, {
             action: "reassign",
             start: 1,
             count: 1,
@@ -53,7 +54,7 @@ describe("speaker edits", () => {
 
     it("rejects an edit made against a transcript that has changed", () => {
         expect(
-            applySpeakerEdit(segments, {
+            applyTranscriptEdit(segments, {
                 action: "reassign",
                 start: 0,
                 count: 2,
@@ -88,5 +89,56 @@ describe("speaker edits", () => {
         expect(params("gpt-4o-transcribe-diarize")).not.toHaveProperty(
             "num_speakers",
         );
+    });
+});
+
+describe("editing a block's text", () => {
+    const block: TranscriptSegment[] = [
+        {
+            speaker: "Jean",
+            start: 1,
+            end: 5,
+            text: "Well done Gene.",
+            words: [
+                { word: "Well", start: 1, end: 2 },
+                { word: "done", start: 2, end: 3 },
+                { word: "Gene.", start: 4, end: 5 },
+            ],
+        },
+    ];
+
+    it("keeps the timings of words that survive", () => {
+        const [segment] = retimeBlock(block, "Well done, Jean.");
+
+        expect(segment.text).toBe("Well done, Jean.");
+        expect(segment.words).toEqual([
+            { word: "Well", start: 1, end: 2 },
+            { word: "done,", start: 2, end: 3 },
+            { word: "Jean.", start: 3, end: 5 },
+        ]);
+    });
+
+    it("times inserted words between their neighbours", () => {
+        const [segment] = retimeBlock(block, "Well done very Gene.");
+
+        expect(segment.words?.[2]).toEqual({
+            word: "very",
+            start: 3,
+            end: 4,
+        });
+        expect(segment.words?.[3].start).toBe(4);
+    });
+
+    it("refuses an edit made against older text", () => {
+        expect(
+            applyTranscriptEdit(block, {
+                action: "text",
+                start: 0,
+                count: 1,
+                speaker: "Jean",
+                expected: "something else",
+                text: "New",
+            }),
+        ).toBeNull();
     });
 });

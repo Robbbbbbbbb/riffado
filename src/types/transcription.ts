@@ -30,8 +30,8 @@ export type TranscriptionModel =
     | "whisper-base"
     | "whisper-small";
 
-/** A change to who said what. `name` is the new speaker label. */
-export type SpeakerEdit =
+/** A change to the edited transcript. `name` is the new speaker label. */
+export type TranscriptEdit =
     | { action: "rename"; speaker: string; name: string }
     | {
           action: "reassign";
@@ -41,4 +41,13 @@ export type SpeakerEdit =
           /** The label those segments have now. */
           speaker: string;
           name: string;
+      }
+    | {
+          action: "text";
+          start: number;
+          count: number;
+          speaker: string;
+          /** The block's text as last seen, so stale edits are refused. */
+          expected: string;
+          text: string;
       };

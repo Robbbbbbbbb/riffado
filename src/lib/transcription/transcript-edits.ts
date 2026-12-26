@@ -7,16 +7,59 @@ import {
     encryptText,
 } from "@/lib/encryption/fields";
 import { AppError, ErrorCode } from "@/lib/errors";
+import { retimeBlock } from "@/lib/transcription/retime";
 import { formatSegments } from "@/lib/transcription/segments-view";
-import type { SpeakerEdit, TranscriptSegment } from "@/types/transcription";
+import type { TranscriptEdit, TranscriptSegment } from "@/types/transcription";
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// Locking the recording serialises concurrent edits and deletes.
+async function lockRecording(
+    tx: Transaction,
+    userId: string,
+    recordingId: string,
+): Promise<void> {
+    const [recording] = await tx
+        .select({ id: recordings.id })
+        .from(recordings)
+        .where(
+            and(
+                eq(recordings.id, recordingId),
+                eq(recordings.userId, userId),
+                isNull(recordings.deletedAt),
+            ),
+        )
+        .for("update")
+        .limit(1);
+    if (!recording) {
+        throw new AppError(
+            ErrorCode.RECORDING_NOT_FOUND,
+            "Recording not found",
+            404,
+        );
+    }
+}
+
+async function touchRecording(
+    tx: Transaction,
+    userId: string,
+    recordingId: string,
+): Promise<void> {
+    await tx
+        .update(recordings)
+        .set({ updatedAt: new Date() })
+        .where(
+            and(eq(recordings.id, recordingId), eq(recordings.userId, userId)),
+        );
+}
 
 /**
- * Apply a rename or reassignment to a copy of the segments. Returns null
- * when the edit no longer matches them.
+ * Apply an edit to a copy of the segments. Returns null when it no longer
+ * matches them.
  */
-export function applySpeakerEdit(
+export function applyTranscriptEdit(
     segments: TranscriptSegment[],
-    edit: SpeakerEdit,
+    edit: TranscriptEdit,
 ): TranscriptSegment[] | null {
     if (edit.action === "rename") {
         if (!segments.some((s) => s.speaker === edit.speaker)) return null;
@@ -32,42 +75,51 @@ export function applySpeakerEdit(
     ) {
         return null;
     }
+    if (edit.action === "text") {
+        if (target.map((s) => s.text).join(" ") !== edit.expected) return null;
+        return [
+            ...segments.slice(0, edit.start),
+            ...retimeBlock(target, edit.text),
+            ...segments.slice(end),
+        ];
+    }
     return segments.map((s, i) =>
         i >= edit.start && i < end ? { ...s, speaker: edit.name } : s,
     );
 }
 
-/**
- * Save a speaker edit in the recording's `mixed` transcript, creating it
- * from the user's own transcript on first edit. The original row is never
- * written.
- */
-export async function saveSpeakerEdit(
+/** Delete the edited copy, leaving the original as the transcript. */
+export async function revertTranscriptEdits(
     userId: string,
     recordingId: string,
-    edit: SpeakerEdit,
 ): Promise<void> {
     await db.transaction(async (tx) => {
-        // Locking the recording serialises concurrent edits and deletes.
-        const [recording] = await tx
-            .select({ id: recordings.id })
-            .from(recordings)
+        await lockRecording(tx, userId, recordingId);
+        await tx
+            .delete(transcriptions)
             .where(
                 and(
-                    eq(recordings.id, recordingId),
-                    eq(recordings.userId, userId),
-                    isNull(recordings.deletedAt),
+                    eq(transcriptions.recordingId, recordingId),
+                    eq(transcriptions.userId, userId),
+                    eq(transcriptions.source, "mixed"),
                 ),
-            )
-            .for("update")
-            .limit(1);
-        if (!recording) {
-            throw new AppError(
-                ErrorCode.RECORDING_NOT_FOUND,
-                "Recording not found",
-                404,
             );
-        }
+        await touchRecording(tx, userId, recordingId);
+    });
+}
+
+/**
+ * Save an edit in the recording's `mixed` transcript, creating it from the
+ * user's own transcript on first edit. The original row is never written.
+ * Returns the edited segments.
+ */
+export async function saveTranscriptEdit(
+    userId: string,
+    recordingId: string,
+    edit: TranscriptEdit,
+): Promise<TranscriptSegment[]> {
+    return db.transaction(async (tx) => {
+        await lockRecording(tx, userId, recordingId);
 
         const rows = await tx
             .select()
@@ -90,7 +142,7 @@ export async function saveSpeakerEdit(
             );
         }
 
-        const next = applySpeakerEdit(segments, edit);
+        const next = applyTranscriptEdit(segments, edit);
         if (!next) {
             throw new AppError(
                 ErrorCode.INVALID_INPUT,
@@ -126,14 +178,7 @@ export async function saveSpeakerEdit(
             });
         }
 
-        await tx
-            .update(recordings)
-            .set({ updatedAt: new Date() })
-            .where(
-                and(
-                    eq(recordings.id, recordingId),
-                    eq(recordings.userId, userId),
-                ),
-            );
+        await touchRecording(tx, userId, recordingId);
+        return next;
     });
 }

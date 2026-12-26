@@ -35,9 +35,10 @@ import { useTranscriptSegments } from "@/hooks/use-transcript-segments";
 import { useTranscriptionSummary } from "@/hooks/use-transcription-summary";
 import { getApiErrorMessage } from "@/lib/api-errors";
 import { toast } from "@/lib/toast";
+import { formatSegments } from "@/lib/transcription/segments-view";
 import { cn } from "@/lib/utils";
 import type { Recording } from "@/types/recording";
-import type { SpeakerEdit } from "@/types/transcription";
+import type { TranscriptEdit, TranscriptSegment } from "@/types/transcription";
 
 type Tab = "overview" | "transcript";
 
@@ -105,7 +106,7 @@ interface RecordingViewProps {
 export function RecordingView({
     recording,
     deviceName,
-    transcripts,
+    transcripts: serverTranscripts,
     isTranscribing,
     onTranscribe,
     onTranscribeComplete,
@@ -125,6 +126,34 @@ export function RecordingView({
 }: RecordingViewProps) {
     const confirm = useConfirm();
     const [activeSource, setActiveSource] = useState<string | undefined>();
+    // What this view just saved or reverted, shown ahead of the refresh.
+    // It holds only while the original it was made from is unchanged.
+    const [local, setLocal] = useState<{
+        recordingId: string;
+        original: string | undefined;
+        /** Null after a revert. */
+        segments: TranscriptSegment[] | null;
+    } | null>(null);
+    const original = serverTranscripts.find((t) => t.source === "riffado");
+    const overlay =
+        local?.recordingId === recording.id && local.original === original?.text
+            ? local
+            : null;
+    const transcripts = overlay
+        ? [
+              ...(overlay.segments && original
+                  ? [
+                        {
+                            ...original,
+                            source: "mixed",
+                            text: formatSegments(overlay.segments),
+                        },
+                    ]
+                  : []),
+              ...serverTranscripts.filter((t) => t.source !== "mixed"),
+          ]
+        : serverTranscripts;
+    const [editing, setEditing] = useState<number | null>(null);
     const active =
         transcripts.find((t) => t.source === activeSource) ?? transcripts[0];
     const hasTranscript = Boolean(active?.text);
@@ -134,21 +163,34 @@ export function RecordingView({
         (active?.source !== "plaud" ? active : undefined) ??
         transcripts.find((t) => t.source === "mixed") ??
         transcripts.find((t) => t.source === "riffado");
-    const segments = useTranscriptSegments(
+    const saved = timed?.source === "mixed" ? overlay?.segments : null;
+    const loaded = useTranscriptSegments(
         recording.id,
-        timed?.text,
+        saved ? undefined : timed?.text,
         timed?.source === "mixed" ? "mixed" : "riffado",
     );
+    const segments = saved ?? loaded;
+    const keepLocal = (next: TranscriptSegment[] | null) => {
+        setLocal({
+            recordingId: recording.id,
+            original: original?.text,
+            segments: next,
+        });
+        setActiveSource(undefined);
+    };
 
     const confirmDiscardEdits = useConfirmDiscardEdits();
     const unlessEditsKept = async (run: () => unknown) => {
         if (
-            transcripts.some((t) => t.source === "mixed") &&
+            (editing !== null ||
+                transcripts.some((t) => t.source === "mixed")) &&
             !(await confirmDiscardEdits())
         ) {
             return;
         }
         setActiveSource(undefined);
+        setLocal(null);
+        setEditing(null);
         await run();
     };
     const startTranscription = (numSpeakers?: number) =>
@@ -156,18 +198,19 @@ export function RecordingView({
     const startBrowserTranscription = () =>
         void unlessEditsKept(() => browser.start(recording.id));
 
-    const editSpeakers = async (edit: SpeakerEdit) => {
+    const editsUrl = `/api/recordings/${recording.id}/transcription/edits`;
+    const editSpeakers = async (edit: TranscriptEdit) => {
         try {
-            const response = await fetch(
-                `/api/recordings/${recording.id}/transcription/speakers`,
-                {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(edit),
-                },
-            );
+            const response = await fetch(editsUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(edit),
+            });
             if (response.ok) {
-                setActiveSource(undefined);
+                const { segments: next } = (await response.json()) as {
+                    segments: TranscriptSegment[];
+                };
+                keepLocal(next);
                 onTranscribeComplete();
             } else {
                 toast.error(
@@ -178,6 +221,24 @@ export function RecordingView({
             toast.error("Could not save");
         }
     };
+
+    const revert = () =>
+        void confirm({
+            title: "Revert to the original transcript?",
+            description:
+                "Your text changes and speaker names for this recording are removed.",
+            confirmLabel: "Revert",
+            onConfirm: async () => {
+                const response = await fetch(editsUrl, { method: "DELETE" });
+                if (!response.ok) {
+                    throw new Error(
+                        await getApiErrorMessage(response, "Could not revert"),
+                    );
+                }
+                keepLocal(null);
+                onTranscribeComplete();
+            },
+        });
 
     const {
         summaryData,
@@ -212,6 +273,7 @@ export function RecordingView({
         setTab(defaultTab);
         setRenaming(false);
         setActiveSource(undefined);
+        setEditing(null);
     }
 
     const requestDelete = () => {
@@ -422,6 +484,17 @@ export function RecordingView({
                                     onEditSpeakers={(edit) =>
                                         void editSpeakers(edit)
                                     }
+                                    editor={{
+                                        recordingId: recording.id,
+                                        editing,
+                                        onEdit: setEditing,
+                                        onSaved: keepLocal,
+                                        onClose: (changed) => {
+                                            setEditing(null);
+                                            if (changed) onTranscribeComplete();
+                                        },
+                                    }}
+                                    onRevert={revert}
                                     {...transcribe}
                                 />
                             </TabsPrimitive.Content>
